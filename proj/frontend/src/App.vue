@@ -299,7 +299,7 @@
       <div v-for="r in state.commentRecords" :key="r.id" class="panel comment-record">
         <div class="comment-record-head">
           <h3 class="clickable-text" @click="openDetail(r.anime.id)">{{ r.anime.title }}</h3>
-          <span class="comment-time">{{ r.created_at }}</span>
+          <span class="comment-time">{{ formatDate(r.created_at) }}</span>
         </div>
         <p>{{ r.comment }}</p>
         <div class="comment-actions"><button class="ghost" @click="deleteComment(r.id)">删除评论</button></div>
@@ -428,7 +428,7 @@ const fallbackCover = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<s
 function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).trim(); if (!value) return fallbackCover; return value }
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
 async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.register.interests = state.user.interests || [] } catch { logout() } } }
-function formatDate(iso) { if (!iso) return ''; try { const d = new Date(iso); const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` } catch { return iso } }
+function formatDate(iso) { if (!iso) return ''; try { const s = String(iso).replace(' ', 'T'); const utc = new Date(/[Zz]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z'); const bj = new Date(utc.getTime() + 8 * 3600000); const pad = n => String(n).padStart(2, '0'); return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth()+1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}` } catch { return String(iso) } }
 function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter'; if (!state.watchlist.length) loadWatchlist(); if (!state.commentRecords.length) loadCommentRecords() }
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
 function closeModal() { state.modal = '' }
