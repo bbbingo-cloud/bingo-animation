@@ -114,8 +114,11 @@
         <section class="panel home-panel discover-panel">
           <div class="section-head">
             <h2 data-en="Discover">综合发现大厅</h2>
+            <button class="filter-toggle-btn" @click="state.filtersOpen = !state.filtersOpen" :class="{ active: state.filtersOpen }" @touchend.prevent="state.filtersOpen = !state.filtersOpen">
+              <span class="msi">tune</span><span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
+            </button>
           </div>
-          <div class="filters inline-filters">
+          <div class="filters inline-filters" v-show="state.filtersOpen">
             <input v-model="state.filters.q" placeholder="搜索动漫">
             <select v-model="state.filters.tag"><option value="">全部标签</option><option v-for="t in state.tags" :key="t">{{ t }}</option></select>
             <input v-model="state.filters.year" placeholder="年份">
@@ -365,7 +368,7 @@ async function request(path, options = {}) {
 const userMenuRef = ref(null)
 
 const state = reactive({
-  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: window.innerWidth >= 768, user: null, token: localStorage.getItem('token'), error: '', notice: '',
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },

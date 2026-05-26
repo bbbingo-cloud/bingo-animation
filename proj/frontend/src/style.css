@@ -516,6 +516,15 @@ main {
   font-size: var(--fs-sm);
 }
 .section-head > button:hover { background: var(--surface); color: var(--ink); }
+.filter-toggle-btn { gap: 6px; }
+.filter-toggle-btn .msi { font-size: 18px; transition: transform .25s var(--ease-out); }
+.filter-toggle-btn.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.filter-toggle-btn.active:hover { background: var(--ink-2); }
+.filter-toggle-btn.active .msi { transform: rotate(180deg); }
+.filters.inline-filters { transition: none; }
+@media (max-width: 639px) {
+  .filter-toggle-label { display: inline; }
+}
 
 /* —— 卡片网格基础 —— */
 .cards {
