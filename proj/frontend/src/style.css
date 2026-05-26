@@ -856,15 +856,15 @@ main {
 .comment-bili-list { padding: 0; overflow: hidden; }
 .comment-bili {
   display: flex;
-  gap: 14px;
-  padding: 18px 0;
+  gap: 16px;
+  padding: 22px 0;
   border-bottom: 1px solid var(--line);
 }
-.comment-bili:first-child { padding-top: 4px; }
-.comment-bili:last-child { border-bottom: none; padding-bottom: 4px; }
+.comment-bili:first-child { padding-top: 8px; }
+.comment-bili:last-child { border-bottom: none; padding-bottom: 8px; }
 .comment-bili-avatar {
   flex-shrink: 0;
-  width: 40px; height: 40px;
+  width: 44px; height: 44px;
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
@@ -878,16 +878,16 @@ main {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--accent);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .comment-bili-text {
   font-size: var(--fs-base);
-  line-height: 1.7;
+  line-height: 1.8;
   color: var(--ink-2);
   word-break: break-all;
 }
 .comment-bili-footer {
-  margin-top: 10px;
+  margin-top: 14px;
   font-size: var(--fs-xs);
   color: var(--muted-2);
 }
