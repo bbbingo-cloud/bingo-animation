@@ -13,16 +13,16 @@
           <span class="msi theme-icon">{{ state.theme === 'dark' ? 'dark_mode' : state.theme === 'light' ? 'light_mode' : 'brightness_auto' }}</span>
           <span class="theme-txt">{{ themeLabel }}</span>
         </button>
-        <div v-if="state.user" class="account user-menu" ref="userMenuRef">
+        <div v-if="state.user" class="account user-menu" ref="userMenuRef" @touchstart.stop>
           <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen" @touchend.prevent="state.userMenuOpen = !state.userMenuOpen">
             <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
             <span>{{ state.user.nickname }}</span>
           </button>
           <div class="user-dropdown" :class="{ open: state.userMenuOpen }">
-            <button @click="openUserCenter()">用户中心</button>
-            <button @click="state.view='watch'; loadWatchlist(); state.userMenuOpen=false">我的追番</button>
-            <button @click="state.view='ratings'; loadCommentRecords(); state.userMenuOpen=false">我的评论</button>
-            <button @click="logout">退出</button>
+            <button @click="openUserCenter()" @touchend.prevent="openUserCenter(); state.userMenuOpen=false">用户中心</button>
+            <button @click="state.view='watch'; loadWatchlist(); state.userMenuOpen=false" @touchend.prevent="state.view='watch'; loadWatchlist(); state.userMenuOpen=false">我的追番</button>
+            <button @click="state.view='ratings'; loadCommentRecords(); state.userMenuOpen=false" @touchend.prevent="state.view='ratings'; loadCommentRecords(); state.userMenuOpen=false">我的评论</button>
+            <button @click="logout" @touchend.prevent="logout()">退出</button>
           </div>
         </div>
         <button v-else class="primary" @click="openAuth('login')"><span class="msi">login</span>登录 / 注册</button>
