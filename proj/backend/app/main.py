@@ -500,6 +500,22 @@ def update_password(data: PasswordIn, request: Request, user: User = Depends(cur
     return {"message": "密码已修改"}
 
 
+class ResetPasswordIn(BaseModel):
+    username: str
+    new_password: str = Field(min_length=6, max_length=64)
+
+
+@app.post("/api/auth/reset-password")
+def reset_password(data: ResetPasswordIn, request: Request, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.username == data.username).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.password_hash = hash_password(data.new_password)
+    db.commit()
+    log_action(db, request, data.username, "重置密码", user.id)
+    return {"message": "密码已重置"}
+
+
 @app.put("/api/me/interests")
 def update_interests(data: InterestsIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.interests = ",".join(data.interests[:10])

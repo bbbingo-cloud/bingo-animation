@@ -947,6 +947,7 @@ main {
 
 .profile-main { min-height: unset; }
 .profile-main > h2 { margin-bottom: 16px; }
+.pw-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .profile-overview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

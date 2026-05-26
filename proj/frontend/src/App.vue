@@ -172,7 +172,22 @@
         </div>
         <input v-model="state.password.old_password" type="password" placeholder="原密码">
         <input v-model="state.password.new_password" type="password" placeholder="新密码，至少 6 位">
-        <button class="primary" @click="changePassword">修改密码</button>
+        <div class="pw-actions">
+          <button class="primary" @click="changePassword">修改密码</button>
+          <button class="ghost" @click="openUserPanel('forgotPassword')">忘记原密码？</button>
+        </div>
+      </section>
+
+      <section v-if="state.userPanel === 'forgotPassword'" class="panel profile-main">
+        <div class="profile-info-head">
+          <h2>重置密码</h2>
+          <button class="ghost" @click="state.userPanel='password'"><span class="msi">arrow_back</span>返回</button>
+        </div>
+        <p class="muted" style="margin-bottom:12px">请输入两次您的账号以验证身份</p>
+        <input v-model="state.forgotPw.username1" placeholder="输入账号">
+        <input v-model="state.forgotPw.username2" placeholder="再次输入账号">
+        <input v-model="state.forgotPw.new_password" type="password" placeholder="新密码，至少 6 位">
+        <button class="primary" @click="resetPassword">确认重置密码</button>
       </section>
 
       <section v-if="state.userPanel === 'interests'" class="panel profile-main">
@@ -327,7 +342,7 @@ const state = reactive({
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
   rating: { score: 10, comment: '' }, watch: { state: '想看', progress: 0 },
-  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' },
+  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [],
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
@@ -394,7 +409,8 @@ async function login() { if (!verifyCaptcha('login')) return; try { const data =
 async function register() { if (!verifyCaptcha('register')) return; try { const data = await request('/auth/register', { method: 'POST', body: JSON.stringify(state.register) }); localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; closeModal(); flash('注册成功'); await loadAll() } catch (e) { refreshCaptcha('register'); fail(e) } }
 async function saveProfile() { try { state.user = await request('/me/profile', { method: 'PUT', body: JSON.stringify(state.profile) }); flash('资料已保存') } catch (e) { fail(e) } }
 async function uploadAvatar(event) { const file = event.target.files?.[0]; if (!file) return; try { const form = new FormData(); form.append('file', file); state.user = await request('/me/avatar', { method: 'POST', body: form }); state.profile.avatar_url = state.user.avatar_url || ''; flash('头像已上传') } catch (e) { fail(new Error(e.message.includes('404') ? '头像上传接口不存在，请重启后端服务后再试' : e.message)) } finally { event.target.value = '' } }
-async function changePassword() { try { await request('/me/password', { method: 'PUT', body: JSON.stringify(state.password) }); state.password.old_password = ''; state.password.new_password = ''; flash('密码已修改') } catch (e) { fail(e) } }
+async function changePassword() { try { await request('/me/password', { method: 'PUT', body: JSON.stringify(state.password) }); flash('密码已修改，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
+async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error('请输入账号')); return } if (state.forgotPw.username1 !== state.forgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.forgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.forgotPw.username1, new_password: state.forgotPw.new_password }) }); flash('密码已重置，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests }) }); state.user.interests = data.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
 async function loadAnimes(page) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(state.filters).forEach(([k, v]) => { if (v) p.append(k, v) }); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); const res = await request(`/animes?${p}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
