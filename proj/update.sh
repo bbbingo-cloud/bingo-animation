@@ -35,10 +35,11 @@ echo "[INFO] 后端代码已更新"
 pkill -f "uvicorn app.main" 2>/dev/null || true
 sleep 2
 
-# 启动后端（生产模式，2个worker）
+# 启动后端（必须在 backend 目录下运行，否则无法导入 app.main）
 mkdir -p "$PROJ/logs"
-nohup "$PROJ/backend/.venv/bin/python" -m uvicorn app.main:app \
-  --host 0.0.0.0 --port 8000 --workers 2 \
+cd "$PROJ/backend"
+nohup .venv/bin/python -m uvicorn app.main:app \
+  --host 0.0.0.0 --port 8000 \
   >> "$PROJ/logs/backend.log" 2>&1 &
 echo "[INFO] 后端已启动，PID=$!"
 echo "[INFO] 访问地址：http://10.42.78.235:8000"
