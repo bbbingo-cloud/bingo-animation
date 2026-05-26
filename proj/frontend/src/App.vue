@@ -117,52 +117,73 @@
       </section>
     </main>
     <main v-else-if="state.view === 'userCenter' && state.user" key="userCenter" class="user-center">
-      <h1>用户中心</h1>
-      <section class="profile-shell">
-        <aside class="panel profile-sidebar">
-          <div class="profile-avatar large">
-            <img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像">
-            <span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span>
-          </div>
-          <h2>{{ state.user.nickname }}</h2>
-          <p>{{ state.user.username }}</p>
-          <button :class="{ primary: state.userPanel === 'overview' }" @click="state.userPanel='overview'">个人主页</button>
-          <button :class="{ primary: state.userPanel === 'profile' }" @click="openUserPanel('profile')">修改头像与名字</button>
-          <button :class="{ primary: state.userPanel === 'password' }" @click="openUserPanel('password')">修改密码</button>
-          <button :class="{ primary: state.userPanel === 'interests' }" @click="openUserPanel('interests')">修改爱好标签</button>
-        </aside>
-        <section v-if="state.userPanel === 'overview'" class="panel profile-main">
+      <div class="panel profile-hero">
+        <div v-if="state.user.avatar_url" class="profile-hero-bg" :style="{ backgroundImage: `url(${state.user.avatar_url})` }"></div>
+        <div class="profile-avatar hero-avatar">
+          <img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像">
+          <span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0,1).toUpperCase() }}</span>
+        </div>
+        <h2 class="profile-hero-name">{{ state.user.nickname }}</h2>
+        <p class="profile-hero-username">@{{ state.user.username }}</p>
+        <div class="profile-hero-stats">
+          <div class="stat"><b>{{ state.watchlist.length }}</b><span>追番</span></div>
+          <div class="stat"><b>{{ state.commentRecords.length }}</b><span>评论</span></div>
+          <div class="stat"><b>{{ state.user.interests?.length || 0 }}</b><span>兴趣标签</span></div>
+        </div>
+      </div>
+
+      <section v-if="state.userPanel === 'overview'" class="panel profile-main">
+        <div class="profile-info-head">
           <h2>个人信息</h2>
-          <div class="profile-overview">
-            <div><span>昵称</span><b>{{ state.user.nickname }}</b></div>
-            <div><span>账号</span><b>{{ state.user.username }}</b></div>
-            <div><span>兴趣数量</span><b>{{ state.user.interests?.length || 0 }}</b></div>
+          <div class="profile-edit-actions">
+            <button class="ghost" @click="openUserPanel('profile')"><span class="msi">edit</span>修改头像与名字</button>
+            <button class="ghost" @click="openUserPanel('password')"><span class="msi">lock</span>修改密码</button>
           </div>
+        </div>
+        <div class="profile-overview">
+          <div><span>昵称</span><b>{{ state.user.nickname }}</b></div>
+          <div><span>账号</span><b>{{ state.user.username }}</b></div>
+          <div><span>兴趣数量</span><b>{{ state.user.interests?.length || 0 }}</b></div>
+        </div>
+        <div class="profile-interests-head">
           <h3>当前爱好标签</h3>
-          <div class="chips readonly-chips">
-            <span v-for="t in state.user.interests" :key="t">{{ t }}</span>
-            <span v-if="!state.user.interests?.length">还没有选择兴趣标签</span>
-          </div>
-        </section>
-        <section v-if="state.userPanel === 'profile'" class="panel profile-main">
+          <button class="ghost" @click="openUserPanel('interests')"><span class="msi">label</span>修改爱好标签</button>
+        </div>
+        <div class="chips readonly-chips">
+          <span v-for="t in state.user.interests" :key="t">{{ t }}</span>
+          <span v-if="!state.user.interests?.length">还没有选择兴趣标签</span>
+        </div>
+      </section>
+
+      <section v-if="state.userPanel === 'profile'" class="panel profile-main">
+        <div class="profile-info-head">
           <h2>修改头像与名字</h2>
-          <input type="file" accept="image/*" @change="uploadAvatar">
-          <input v-model="state.profile.nickname" placeholder="昵称">
-          <button class="primary" @click="saveProfile">保存资料</button>
-        </section>
-        <section v-if="state.userPanel === 'password'" class="panel profile-main">
+          <button class="ghost" @click="state.userPanel='overview'"><span class="msi">arrow_back</span>返回</button>
+        </div>
+        <input type="file" accept="image/*" @change="uploadAvatar">
+        <input v-model="state.profile.nickname" placeholder="昵称">
+        <button class="primary" @click="saveProfile">保存资料</button>
+      </section>
+
+      <section v-if="state.userPanel === 'password'" class="panel profile-main">
+        <div class="profile-info-head">
           <h2>修改密码</h2>
-          <input v-model="state.password.old_password" type="password" placeholder="原密码">
-          <input v-model="state.password.new_password" type="password" placeholder="新密码，至少 6 位">
-          <button class="primary" @click="changePassword">修改密码</button>
-        </section>
-        <section v-if="state.userPanel === 'interests'" class="panel profile-main">
-          <h2>我的兴趣标签</h2>
-          <div class="chips">
-            <label v-for="t in state.tags" :key="t"><input v-model="state.register.interests" type="checkbox" :value="t">{{ t }}</label>
-          </div>
-          <button @click="saveInterests">保存兴趣</button>
-        </section>
+          <button class="ghost" @click="state.userPanel='overview'"><span class="msi">arrow_back</span>返回</button>
+        </div>
+        <input v-model="state.password.old_password" type="password" placeholder="原密码">
+        <input v-model="state.password.new_password" type="password" placeholder="新密码，至少 6 位">
+        <button class="primary" @click="changePassword">修改密码</button>
+      </section>
+
+      <section v-if="state.userPanel === 'interests'" class="panel profile-main">
+        <div class="profile-info-head">
+          <h2>修改爱好标签</h2>
+          <button class="ghost" @click="state.userPanel='overview'"><span class="msi">arrow_back</span>返回</button>
+        </div>
+        <div class="chips">
+          <label v-for="t in state.tags" :key="t"><input v-model="state.register.interests" type="checkbox" :value="t">{{ t }}</label>
+        </div>
+        <button class="primary" @click="saveInterests">保存兴趣</button>
       </section>
     </main>
     <main v-else-if="state.view === 'detail' && state.selected" key="detail" class="detail">
@@ -365,7 +386,7 @@ function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).tr
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
 async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.register.interests = state.user.interests || [] } catch { logout() } } }
 function formatDate(iso) { if (!iso) return ''; try { const d = new Date(iso); const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` } catch { return iso } }
-function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter' }
+function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter'; if (!state.watchlist.length) loadWatchlist(); if (!state.commentRecords.length) loadCommentRecords() }
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
 function closeModal() { state.modal = '' }
 function openAuth(mode = 'login') { state.authMode = mode; state.modal = 'auth'; refreshCaptcha(mode) }
