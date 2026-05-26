@@ -38,11 +38,12 @@ sleep 2
 # 启动后端（必须在 backend 目录下运行，否则无法导入 app.main）
 mkdir -p "$PROJ/logs"
 cd "$PROJ/backend"
+sudo iptables -I INPUT -p tcp --dport 8080 -j ACCEPT 2>/dev/null || true
 nohup .venv/bin/python -m uvicorn app.main:app \
-  --host 0.0.0.0 --port 8000 \
+  --host 0.0.0.0 --port 8080 \
   >> "$PROJ/logs/backend.log" 2>&1 &
 echo "[INFO] 后端已启动，PID=$!"
-echo "[INFO] 访问地址：http://10.42.78.235:8000"
+echo "[INFO] 访问地址：http://10.42.78.235:8080"
 echo "[INFO] 查看日志：tail -f $PROJ/logs/backend.log"
 
 # 清理
