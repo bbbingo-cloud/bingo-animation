@@ -1,9 +1,8 @@
 # macOS
 .DS_Store
 
-# 构建产物 / 依赖目录
+# 依赖目录
 node_modules/
-proj/frontend/dist/
 proj/frontend/node_modules/
 
 # Python

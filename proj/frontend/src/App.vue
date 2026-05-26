@@ -3,14 +3,14 @@
     <header class="topbar">
       <div class="brand" @click="state.view='home'">冰苟动漫网</div>
       <nav>
-        <button @click="state.view='home'">发现大厅</button>
-        <button v-if="state.user" @click="state.view='watch'; loadWatchlist()">追番清单</button>
-        <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()">评论记录</button>
-        <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()">管理控制台</button>
+        <button @click="state.view='home'"><span class="msi">explore</span>发现大厅</button>
+        <button v-if="state.user" @click="state.view='watch'; loadWatchlist()"><span class="msi">bookmark</span>追番清单</button>
+        <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()"><span class="msi">rate_review</span>评论记录</button>
+        <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()"><span class="msi">admin_panel_settings</span>管理控制台</button>
       </nav>
       <div class="topbar-right">
         <button class="theme-btn" @click="toggleTheme" :title="themeLabel">
-          <span class="theme-icon">{{ state.theme === 'dark' ? '月' : state.theme === 'light' ? '日' : '自' }}</span>
+          <span class="msi theme-icon">{{ state.theme === 'dark' ? 'dark_mode' : state.theme === 'light' ? 'light_mode' : 'brightness_auto' }}</span>
           <span class="theme-txt">{{ themeLabel }}</span>
         </button>
         <div v-if="state.user" class="account user-menu" ref="userMenuRef">
@@ -25,7 +25,7 @@
             <button @click="logout">退出</button>
           </div>
         </div>
-        <button v-else class="primary" @click="openAuth('login')">登录 / 注册</button>
+        <button v-else class="primary" @click="openAuth('login')"><span class="msi">login</span>登录 / 注册</button>
       </div>
     </header>
 
