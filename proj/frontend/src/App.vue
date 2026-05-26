@@ -26,7 +26,6 @@
           </div>
         </div>
         <button v-else class="primary" @click="openAuth('login')"><span class="msi">login</span>登录 / 注册</button>
-        <button v-if="!state.user" class="ghost admin-entry-btn" @click="openAdminLogin()"><span class="msi">shield</span>管理员</button>
       </div>
     </header>
 
