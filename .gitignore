@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# 构建产物 / 依赖目录
+node_modules/
+proj/frontend/dist/
+proj/frontend/node_modules/
+
+# Python
+__pycache__/
+*.pyc
+proj/backend/.venv/
+
+# 运行时
+proj/.run/
+proj/logs/
+
+# 大文件归档
+proj.tar

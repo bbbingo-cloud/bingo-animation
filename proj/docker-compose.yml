@@ -1,0 +1,17 @@
+services:
+  backend:
+    build: ./backend
+    container_name: anime-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/anime.db:/app/anime.db
+  frontend:
+    build: ./frontend
+    container_name: anime-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
