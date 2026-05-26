@@ -26,6 +26,7 @@
           </div>
         </div>
         <button v-else class="primary" @click="openAuth('login')"><span class="msi">login</span>登录 / 注册</button>
+        <button v-if="!state.user" class="ghost admin-entry-btn" @click="openAdminLogin()"><span class="msi">shield</span>管理员</button>
       </div>
     </header>
 
@@ -45,8 +46,9 @@
         <input v-model="state.loginCaptcha.answer" maxlength="5" placeholder="请输入图片验证码">
         <button class="primary" @click="login">登录</button>
         <p class="auth-switch">还没有账号？<button @click="openAuth('register')">去注册</button></p>
+        <p class="auth-switch auth-extra"><button @click="state.authMode='forgotPw'; state.loginForgotPw.username1=''; state.loginForgotPw.username2=''; state.loginForgotPw.new_password=''">忘记密码？</button>&nbsp;·&nbsp;<button @click="openAdminLogin()">管理员入口</button></p>
       </section>
-      <section class="panel modal-card auth-card" v-else>
+      <section class="panel modal-card auth-card" v-else-if="state.authMode === 'register'">
         <button class="modal-close" @click="closeModal">×</button>
         <h2>新用户注册与兴趣探测器</h2>
         <input v-model="state.register.username" placeholder="用户名">
@@ -62,6 +64,33 @@
         <input v-model="state.registerCaptcha.answer" maxlength="5" placeholder="请输入图片验证码">
         <button class="primary" @click="register">注册</button>
         <p class="auth-switch">已有账号？<button @click="openAuth('login')">去登录</button></p>
+      </section>
+      <section class="panel modal-card auth-card" v-else-if="state.authMode === 'forgotPw'">
+        <button class="modal-close" @click="closeModal">×</button>
+        <h2>忘记密码</h2>
+        <p class="muted" style="margin-bottom:12px">请输入两次您的账号以验证身份</p>
+        <input v-model="state.loginForgotPw.username1" placeholder="输入账号">
+        <input v-model="state.loginForgotPw.username2" placeholder="再次输入账号">
+        <input v-model="state.loginForgotPw.new_password" type="password" placeholder="新密码，至少 6 位">
+        <button class="primary" @click="loginForgotPassword">确认重置密码</button>
+        <p class="auth-switch"><button @click="openAuth('login')">← 返回登录</button></p>
+      </section>
+    </div>
+
+    <div v-if="state.modal === 'adminLogin'" class="modal-mask" @click.self="closeModal">
+      <section class="panel modal-card auth-card admin-card">
+        <button class="modal-close" @click="closeModal">×</button>
+        <div class="admin-login-badge"><span class="msi">shield</span>管理员专属入口</div>
+        <h2>管理员登录</h2>
+        <input v-model="state.adminLogin.username" placeholder="管理员账号">
+        <input v-model="state.adminLogin.password" type="password" placeholder="密码">
+        <div class="captcha-box">
+          <img :src="state.adminLoginCaptcha.image" alt="验证码" @click="refreshCaptcha('adminLogin')">
+          <button @click="refreshCaptcha('adminLogin')">换一张</button>
+        </div>
+        <input v-model="state.adminLoginCaptcha.answer" maxlength="5" placeholder="请输入图片验证码">
+        <button class="primary admin-primary-btn" @click="adminLoginFn">管理员登录</button>
+        <p class="auth-switch"><button @click="openAuth('login')">← 返回普通登录</button></p>
       </section>
     </div>
 
@@ -337,12 +366,12 @@ const state = reactive({
   view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
-  loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' },
+  loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
   tags: ['热血', '治愈', '悬疑', '科幻', '奇幻', '冒险', '日常', '异世界', '音乐', '战斗', '美食', '青春'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
   rating: { score: 10, comment: '' }, watch: { state: '想看', progress: 0 },
-  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' },
+  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [],
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
@@ -405,7 +434,10 @@ function openUserCenter() { if (!state.user) return; state.userMenuOpen = false;
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
 function closeModal() { state.modal = '' }
 function openAuth(mode = 'login') { state.authMode = mode; state.modal = 'auth'; refreshCaptcha(mode) }
-async function login() { if (!verifyCaptcha('login')) return; try { const data = await request('/auth/login', { method: 'POST', body: JSON.stringify(state.login) }); localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; state.register.interests = data.user.interests || []; closeModal(); flash('登录成功'); await loadAll() } catch (e) { refreshCaptcha('login'); fail(e) } }
+async function login() { if (!verifyCaptcha('login')) return; try { const data = await request('/auth/login', { method: 'POST', body: JSON.stringify(state.login) }); if (data.user.role === 'admin') { refreshCaptcha('login'); fail(new Error('管理员请使用管理员入口登录')); return } localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; state.register.interests = data.user.interests || []; closeModal(); flash('登录成功'); await loadAll() } catch (e) { refreshCaptcha('login'); fail(e) } }
+function openAdminLogin() { state.modal = 'adminLogin'; refreshCaptcha('adminLogin'); state.adminLogin.username = ''; state.adminLogin.password = '' }
+async function adminLoginFn() { if (!verifyCaptcha('adminLogin')) return; try { const data = await request('/auth/login', { method: 'POST', body: JSON.stringify(state.adminLogin) }); if (data.user.role !== 'admin') { refreshCaptcha('adminLogin'); fail(new Error('该账号不是管理员，请使用普通登录')); return } localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; state.register.interests = data.user.interests || []; closeModal(); flash('管理员登录成功'); state.view = 'admin'; await loadAll() } catch (e) { refreshCaptcha('adminLogin'); fail(e) } }
+async function loginForgotPassword() { if (!state.loginForgotPw.username1) { fail(new Error('请输入账号')); return } if (state.loginForgotPw.username1 !== state.loginForgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.loginForgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.loginForgotPw.username1, new_password: state.loginForgotPw.new_password }) }); flash('密码已重置，请重新登录'); state.authMode = 'login'; state.loginForgotPw.username1 = ''; state.loginForgotPw.username2 = ''; state.loginForgotPw.new_password = '' } catch (e) { fail(e) } }
 async function register() { if (!verifyCaptcha('register')) return; try { const data = await request('/auth/register', { method: 'POST', body: JSON.stringify(state.register) }); localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; closeModal(); flash('注册成功'); await loadAll() } catch (e) { refreshCaptcha('register'); fail(e) } }
 async function saveProfile() { try { state.user = await request('/me/profile', { method: 'PUT', body: JSON.stringify(state.profile) }); flash('资料已保存') } catch (e) { fail(e) } }
 async function uploadAvatar(event) { const file = event.target.files?.[0]; if (!file) return; try { const form = new FormData(); form.append('file', file); state.user = await request('/me/avatar', { method: 'POST', body: form }); state.profile.avatar_url = state.user.avatar_url || ''; flash('头像已上传') } catch (e) { fail(new Error(e.message.includes('404') ? '头像上传接口不存在，请重启后端服务后再试' : e.message)) } finally { event.target.value = '' } }

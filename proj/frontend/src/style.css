@@ -359,6 +359,21 @@ textarea { min-height: 96px; resize: vertical; }
 .auth-card { display: flex; flex-direction: column; gap: 6px; }
 .auth-switch { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); margin-top: 10px; }
 .auth-switch button { padding: 6px 10px; }
+.auth-extra { margin-top: 2px; }
+.auth-extra button { color: var(--muted-2); font-size: var(--fs-xs); }
+.auth-extra button:hover { color: var(--accent); }
+
+/* 管理员登录卡片 */
+.admin-card { border-top: 3px solid #e5484d; }
+.admin-login-badge {
+  display: flex; align-items: center; gap: 6px;
+  color: #e5484d; font-size: var(--fs-sm); font-weight: 700;
+  padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.admin-primary-btn { background: #e5484d !important; border-color: #e5484d !important; color: #fff !important; }
+.admin-primary-btn:hover { background: #c62828 !important; border-color: #c62828 !important; }
+.admin-entry-btn { font-size: var(--fs-xs); padding: 7px 12px; }
 
 .captcha-box { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .captcha-box img {
