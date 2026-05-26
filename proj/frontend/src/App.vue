@@ -8,19 +8,25 @@
         <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()">评论记录</button>
         <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()">管理控制台</button>
       </nav>
-      <div v-if="state.user" class="account user-menu">
-        <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen">
-          <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
-          <span>{{ state.user.nickname }}</span>
+      <div class="topbar-right">
+        <button class="theme-btn" @click="toggleTheme" :title="themeLabel">
+          <span class="theme-icon">{{ state.theme === 'dark' ? '月' : state.theme === 'light' ? '日' : '自' }}</span>
+          <span class="theme-txt">{{ themeLabel }}</span>
         </button>
-        <div class="user-dropdown" :class="{ open: state.userMenuOpen }">
-          <button @click="openUserCenter">用户中心</button>
-          <button @click="state.view='watch'; loadWatchlist()">我的追番</button>
-          <button @click="state.view='ratings'; loadCommentRecords()">我的评论</button>
-          <button @click="logout">退出</button>
+        <div v-if="state.user" class="account user-menu" ref="userMenuRef">
+          <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen">
+            <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
+            <span>{{ state.user.nickname }}</span>
+          </button>
+          <div class="user-dropdown" :class="{ open: state.userMenuOpen }">
+            <button @click="openUserCenter; state.userMenuOpen=false">用户中心</button>
+            <button @click="state.view='watch'; loadWatchlist(); state.userMenuOpen=false">我的追番</button>
+            <button @click="state.view='ratings'; loadCommentRecords(); state.userMenuOpen=false">我的评论</button>
+            <button @click="logout">退出</button>
+          </div>
         </div>
+        <button v-else class="primary" @click="openAuth('login')">登录 / 注册</button>
       </div>
-      <button v-else @click="openAuth('login')">登录</button>
     </header>
 
     <div v-if="state.error" class="toast error">{{ state.error }}</div>
@@ -59,15 +65,16 @@
       </section>
     </div>
 
-    <main v-if="state.view === 'home'">
+    <Transition name="view-fade" mode="out-in">
+    <main v-if="state.view === 'home'" key="home">
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
         <section v-if="state.user" class="panel home-panel">
           <div class="section-head">
-            <h2>猜你喜欢</h2>
-            <button @click="refreshRecommendations" :disabled="state.recommendationRefreshing">{{ state.recommendationRefreshing ? '刷新中...' : '换一批' }}</button>
+            <h2 data-en="For You">猜你喜欢</h2>
+            <button @click="refreshRecommendations" :disabled="state.recommendationRefreshing">{{ state.recommendationRefreshing ? '刷新中…' : '换一批' }}</button>
           </div>
           <div class="cards compact-cards">
-            <article v-for="a in state.recommendations.slice(0,6)" :key="a.id" class="card" @click="openDetail(a.id)">
+            <article v-for="(a, i) in state.recommendations.slice(0,6)" :key="a.id" class="card" :style="{'--i':i}" @click="openDetail(a.id)">
               <img :src="coverSrc(a.cover_url)" :alt="a.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
               <h3>{{ a.title }}</h3>
               <p>{{ a.tags.join(' / ') }}</p>
@@ -78,7 +85,7 @@
 
         <section class="panel home-panel discover-panel">
           <div class="section-head">
-            <h2>综合发现大厅</h2>
+            <h2 data-en="Discover">综合发现大厅</h2>
           </div>
           <div class="filters inline-filters">
             <input v-model="state.filters.q" placeholder="搜索动漫">
@@ -86,12 +93,12 @@
             <input v-model="state.filters.year" placeholder="年份">
             <input v-model="state.filters.min_score" placeholder="最低评分">
             <select v-model="state.filters.status_text"><option value="">全部状态</option><option>连载</option><option>完结</option></select>
-            <button @click="loadAnimes(1)" :disabled="state.searching">{{ state.searching ? '搜索中...' : '筛选' }}</button>
+            <button class="primary" @click="loadAnimes(1)" :disabled="state.searching">{{ state.searching ? '搜索中…' : '筛选' }}</button>
           </div>
           <p v-if="state.searching" class="muted">正在搜索，请稍候...</p>
           <p v-else-if="!state.animes.length" class="muted">没有找到符合条件的番剧</p>
           <div class="cards compact-cards discover-cards">
-            <article v-for="a in state.animes" :key="a.id" class="card" @click="openDetail(a.id)">
+            <article v-for="(a, i) in state.animes" :key="a.id" class="card" :style="{'--i':i}" @click="openDetail(a.id)">
               <img :src="coverSrc(a.cover_url)" :alt="a.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
               <h3>{{ a.title }}</h3>
               <p>{{ a.year }} · {{ a.status }} · {{ a.score }}</p>
@@ -109,8 +116,7 @@
         </section>
       </section>
     </main>
-
-    <main v-if="state.view === 'userCenter' && state.user" class="user-center">
+    <main v-else-if="state.view === 'userCenter' && state.user" key="userCenter" class="user-center">
       <h1>用户中心</h1>
       <section class="profile-shell">
         <aside class="panel profile-sidebar">
@@ -159,8 +165,7 @@
         </section>
       </section>
     </main>
-
-    <main v-if="state.view === 'detail' && state.selected" class="detail">
+    <main v-else-if="state.view === 'detail' && state.selected" key="detail" class="detail">
       <button @click="state.view='home'">返回</button>
       <section class="panel detail-head">
         <img :src="coverSrc(state.selected.cover_url)" :alt="state.selected.title" @error="useFallbackCover" referrerpolicy="no-referrer">
@@ -189,17 +194,59 @@
           </div>
         </div>
       </section>
-      <h2>短评</h2>
-      <div v-for="c in state.selected.comments" :key="c.id || c.created_at" class="comment"><b>{{ c.user }} · {{ c.created_at }}</b><p>{{ c.comment }}</p></div>
       <div class="section-head">
-        <h2>相似拓展</h2>
-        <button @click="refreshSimilar" :disabled="state.similarRefreshing">{{ state.similarRefreshing ? '刷新中...' : '换一批' }}</button>
+        <h2 data-en="Reviews">短评</h2>
       </div>
-      <p v-if="state.similarLoading" class="muted">相似推荐正在加载...</p>
+      <div v-if="!state.selected.comments?.length" class="panel empty-state">还没有短评，第一条等你写。</div>
+      <div v-for="c in state.selected.comments" :key="c.id || c.created_at" class="comment">
+        <b>{{ c.user }} · {{ c.created_at }}</b>
+        <p>{{ c.comment }}</p>
+      </div>
+      <div class="section-head">
+        <h2 data-en="Similar">相似拓展</h2>
+        <button @click="refreshSimilar" :disabled="state.similarRefreshing">{{ state.similarRefreshing ? '刷新中…' : '换一批' }}</button>
+      </div>
+      <p v-if="state.similarLoading" class="muted">相似推荐正在加载…</p>
       <div class="cards">
-        <article v-for="a in state.similar" :key="a.id" class="card" @click="openDetail(a.id)"><img :src="coverSrc(a.cover_url)" :alt="a.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer"><h3>{{ a.title }}</h3><p>相似度 {{ a.similarity }}</p></article>
+        <article v-for="(a, i) in state.similar" :key="a.id" class="card" :style="{'--i':i}" @click="openDetail(a.id)"><img :src="coverSrc(a.cover_url)" :alt="a.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer"><h3>{{ a.title }}</h3><p>相似度 {{ a.similarity }}</p></article>
       </div>
     </main>
+    <main v-else-if="state.view === 'watch'" key="watch">
+      <div class="page-head"><h1>追番任务清单</h1><p class="muted">所有进度自动同步，回归继续看番。</p></div>
+      <div v-if="!state.watchlist.length" class="panel empty-state">还没有追番记录，去发现大厅挑一部喜欢的番剧吧。</div>
+      <div v-for="w in state.watchlist" :key="w.id" class="panel watch clickable" @click="openDetail(w.anime.id)">
+        <div>
+          <h3>{{ w.anime.title }}</h3>
+          <p>{{ w.state }} ｜ 进度 {{ w.progress }} / {{ w.anime.episodes }}</p>
+        </div>
+        <span class="watch-badge">{{ w.state }}</span>
+        <progress :value="w.progress" :max="w.anime.episodes"></progress>
+      </div>
+    </main>
+    <main v-else-if="state.view === 'ratings'" key="ratings">
+      <div class="page-head"><h1>我的评论记录</h1><p class="muted">温柔记录每一次心动与吐槽。</p></div>
+      <div v-if="!state.commentRecords.length" class="panel empty-state">暂无评论记录，去动漫详情页提交第一条评论吧。</div>
+      <div v-for="r in state.commentRecords" :key="r.id" class="panel comment-record">
+        <div class="comment-record-head">
+          <h3 class="clickable-text" @click="openDetail(r.anime.id)">{{ r.anime.title }}</h3>
+          <span class="comment-time">{{ r.created_at }}</span>
+        </div>
+        <p>{{ r.comment }}</p>
+        <div class="comment-actions"><button class="ghost" @click="deleteComment(r.id)">删除评论</button></div>
+      </div>
+    </main>
+    <main v-else-if="state.view === 'admin' && isAdmin" key="admin">
+      <div class="page-head"><h1>管理控制台</h1><p class="muted">实时洞察平台运营数据，掌控全局。</p></div>
+      <section v-if="state.dashboard" class="metrics"><div>用户数<b>{{ state.dashboard.total_users }}</b></div><div>动漫数<b>{{ state.dashboard.total_animes }}</b></div><div>评分数<b>{{ state.dashboard.total_ratings }}</b></div><div>DAU<b>{{ state.dashboard.dau }}</b></div></section>
+      <section class="grid2">
+        <div v-if="state.settings" class="panel"><h2>推荐与任务参数</h2><input v-model.number="state.settings.cf_weight" placeholder="协同过滤权重"><input v-model.number="state.settings.tag_weight" placeholder="标签权重"><input v-model.number="state.settings.page_size" placeholder="分页数量"><input v-model.number="state.settings.cache_ttl" placeholder="缓存TTL"><input v-model="state.settings.bangumi_api_key" placeholder="外部API Key"><input v-model="state.settings.cron_expression" placeholder="Cron"><label><input v-model="state.settings.task_enabled" type="checkbox">启用定时任务</label><button @click="saveSettings">保存</button></div>
+        <div class="panel"><h2>新增动漫</h2><input v-model="state.form.title" placeholder="标题"><input v-model="state.form.tags" placeholder="标签逗号分隔"><input v-model.number="state.form.year" placeholder="年份"><input v-model.number="state.form.score" placeholder="评分"><input v-model.number="state.form.episodes" placeholder="集数"><input v-model="state.form.play_source" placeholder="播放源名称，例如 B站"><input v-model="state.form.play_url" placeholder="官方播放链接"><textarea v-model="state.form.summary" placeholder="简介"></textarea><button @click="createAnime">新增</button></div>
+        <div class="panel"><h2>Bangumi 批量导入</h2><input v-model="state.bangumi.keywords" placeholder="关键词，逗号分隔，例如 动画,新番,热门"><input v-model.number="state.bangumi.max_items" type="number" min="1" max="2000" placeholder="导入数量"><input v-model.number="state.bangumi.page_size" type="number" min="1" max="50" placeholder="每页数量"><input v-model.number="state.bangumi.sleep_seconds" type="number" min="0.2" max="10" step="0.1" placeholder="请求间隔秒数"><button class="primary" @click="importBangumi">开始导入</button><p v-if="state.bangumi.result">{{ state.bangumi.result }}</p></div>
+      </section>
+      <section class="panel"><h2>内容管理</h2><table><tbody><tr><th>ID</th><th>标题</th><th>标签</th><th>操作</th></tr><tr v-for="a in state.adminAnimes" :key="a.id"><td>{{ a.id }}</td><td>{{ a.title }}</td><td>{{ a.tags.join(',') }}</td><td><button @click="deleteAnime(a.id)">删除</button></td></tr></tbody></table></section>
+      <section class="panel"><h2>审计日志</h2><div v-for="l in state.logs" :key="l.id" class="log">{{ l.created_at }} ｜ {{ l.actor }} ｜ {{ l.action }} ｜ {{ l.ip }} ｜ {{ l.status_code }}</div></section>
+    </main>
+    </Transition>
 
     <div v-if="state.modal === 'watchEdit' && state.selected" class="modal-mask" @click.self="closeModal">
       <section class="panel modal-card auth-card">
@@ -224,38 +271,11 @@
       </section>
     </div>
 
-    <main v-if="state.view === 'watch'">
-      <h1>追番任务清单</h1>
-      <div v-for="w in state.watchlist" :key="w.id" class="panel watch clickable" @click="openDetail(w.anime.id)"><h3>{{ w.anime.title }}</h3><p>{{ w.state }}｜进度 {{ w.progress }} / {{ w.anime.episodes }}</p><progress :value="w.progress" :max="w.anime.episodes"></progress></div>
-    </main>
-
-    <main v-if="state.view === 'ratings'">
-      <h1>我的评论记录</h1>
-      <div v-if="!state.commentRecords.length" class="panel">暂无评论记录，去动漫详情页提交第一条评论吧。</div>
-      <div v-for="r in state.commentRecords" :key="r.id" class="panel watch">
-        <h3 class="clickable-text" @click="openDetail(r.anime.id)">{{ r.anime.title }}</h3>
-        <p>{{ r.created_at }}</p>
-        <p>{{ r.comment }}</p>
-        <button @click="deleteComment(r.id)">删除评论</button>
-      </div>
-    </main>
-
-    <main v-if="state.view === 'admin' && isAdmin">
-      <h1>管理控制台</h1>
-      <section v-if="state.dashboard" class="metrics"><div>用户数<b>{{ state.dashboard.total_users }}</b></div><div>动漫数<b>{{ state.dashboard.total_animes }}</b></div><div>评分数<b>{{ state.dashboard.total_ratings }}</b></div><div>DAU<b>{{ state.dashboard.dau }}</b></div></section>
-      <section class="grid2">
-        <div v-if="state.settings" class="panel"><h2>推荐与任务参数</h2><input v-model.number="state.settings.cf_weight" placeholder="协同过滤权重"><input v-model.number="state.settings.tag_weight" placeholder="标签权重"><input v-model.number="state.settings.page_size" placeholder="分页数量"><input v-model.number="state.settings.cache_ttl" placeholder="缓存TTL"><input v-model="state.settings.bangumi_api_key" placeholder="外部API Key"><input v-model="state.settings.cron_expression" placeholder="Cron"><label><input v-model="state.settings.task_enabled" type="checkbox">启用定时任务</label><button @click="saveSettings">保存</button></div>
-        <div class="panel"><h2>新增动漫</h2><input v-model="state.form.title" placeholder="标题"><input v-model="state.form.tags" placeholder="标签逗号分隔"><input v-model.number="state.form.year" placeholder="年份"><input v-model.number="state.form.score" placeholder="评分"><input v-model.number="state.form.episodes" placeholder="集数"><input v-model="state.form.play_source" placeholder="播放源名称，例如 B站"><input v-model="state.form.play_url" placeholder="官方播放链接"><textarea v-model="state.form.summary" placeholder="简介"></textarea><button @click="createAnime">新增</button></div>
-        <div class="panel"><h2>Bangumi 批量导入</h2><input v-model="state.bangumi.keywords" placeholder="关键词，逗号分隔，例如 动画,新番,热门"><input v-model.number="state.bangumi.max_items" type="number" min="1" max="2000" placeholder="导入数量"><input v-model.number="state.bangumi.page_size" type="number" min="1" max="50" placeholder="每页数量"><input v-model.number="state.bangumi.sleep_seconds" type="number" min="0.2" max="10" step="0.1" placeholder="请求间隔秒数"><button class="primary" @click="importBangumi">开始导入</button><p v-if="state.bangumi.result">{{ state.bangumi.result }}</p></div>
-      </section>
-      <section class="panel"><h2>内容管理</h2><table><tbody><tr><th>ID</th><th>标题</th><th>标签</th><th>操作</th></tr><tr v-for="a in state.adminAnimes" :key="a.id"><td>{{ a.id }}</td><td>{{ a.title }}</td><td>{{ a.tags.join(',') }}</td><td><button @click="deleteAnime(a.id)">删除</button></td></tr></tbody></table></section>
-      <section class="panel"><h2>审计日志</h2><div v-for="l in state.logs" :key="l.id" class="log">{{ l.created_at }} ｜ {{ l.actor }} ｜ {{ l.action }} ｜ {{ l.ip }} ｜ {{ l.status_code }}</div></section>
-    </main>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 const API = import.meta.env.VITE_API_BASE || '/api'
 
@@ -269,8 +289,11 @@ async function request(path, options = {}) {
   return data
 }
 
+const userMenuRef = ref(null)
+
 const state = reactive({
   view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' },
   tags: ['热血', '治愈', '悬疑', '科幻', '奇幻', '冒险', '日常', '异世界', '音乐', '战斗', '美食', '青春'],
@@ -365,5 +388,26 @@ async function deleteAnime(id) { try { await request(`/admin/animes/${id}`, { me
 async function importBangumi() { try { state.bangumi.result = '正在导入，请稍候...'; const payload = { keywords: state.bangumi.keywords.split(',').map(x => x.trim()).filter(Boolean), max_items: state.bangumi.max_items, page_size: state.bangumi.page_size, sleep_seconds: state.bangumi.sleep_seconds }; const result = await request('/admin/bangumi/import', { method: 'POST', body: JSON.stringify(payload) }); state.bangumi.result = `新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}，错误 ${result.errors.length}`; flash('Bangumi 导入完成'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e); state.bangumi.result = '导入失败' } }
 async function loadAll() { try { await loadMe(); await loadAnimes(); await loadRecommendations(); await loadWatchlist(); await loadCommentRecords(); await loadAdmin() } catch (e) { fail(e) } }
 
-onMounted(() => { refreshCaptcha('login'); refreshCaptcha('register'); loadAll() })
+function applyTheme(t) {
+  const root = document.documentElement
+  if (t === 'dark') root.setAttribute('data-theme', 'dark')
+  else if (t === 'light') root.removeAttribute('data-theme')
+  else window.matchMedia('(prefers-color-scheme: dark)').matches ? root.setAttribute('data-theme', 'dark') : root.removeAttribute('data-theme')
+}
+function toggleTheme() {
+  const order = ['system', 'light', 'dark']
+  state.theme = order[(order.indexOf(state.theme) + 1) % 3]
+  localStorage.setItem('theme', state.theme)
+  applyTheme(state.theme)
+}
+const themeLabel = computed(() => ({ system: '跟随系统', light: '浅色', dark: '深色' }[state.theme]))
+
+onMounted(() => {
+  refreshCaptcha('login'); refreshCaptcha('register'); loadAll()
+  const saved = localStorage.getItem('theme') || 'system'
+  state.theme = saved
+  applyTheme(saved)
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'system') applyTheme('system') })
+  document.addEventListener('click', e => { if (userMenuRef.value && !userMenuRef.value.contains(e.target)) state.userMenuOpen = false })
+})
 </script>
