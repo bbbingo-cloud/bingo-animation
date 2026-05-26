@@ -31,7 +31,11 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60
 SIMILAR_CACHE = {}
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False, "timeout": 30},
+    pool_pre_ping=True,
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
@@ -269,7 +273,7 @@ def translate_to_chinese(text: str) -> str:
     try:
         url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={quote(text[:1800])}"
         req = UrlRequest(url, headers={"User-Agent": "KunpengAnimePlatform/1.0"})
-        with urlopen(req, timeout=6) as res:
+        with urlopen(req, timeout=2) as res:
             data = json.loads(res.read().decode("utf-8"))
         translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
         result = translated or text
@@ -364,6 +368,10 @@ def init_db():
     Base.metadata.create_all(engine)
     db = SessionLocal()
     try:
+        db.execute(text("PRAGMA journal_mode=WAL"))
+        db.execute(text("PRAGMA synchronous=NORMAL"))
+        db.execute(text("PRAGMA busy_timeout=30000"))
+        db.commit()
         user_columns = [row[1] for row in db.execute(text("PRAGMA table_info(users)")).all()]
         if "avatar_url" not in user_columns:
             db.execute(text("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''"))
