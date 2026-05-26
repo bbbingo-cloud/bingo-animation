@@ -368,7 +368,7 @@ async function request(path, options = {}) {
 const userMenuRef = ref(null)
 
 const state = reactive({
-  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: window.innerWidth >= 768, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
