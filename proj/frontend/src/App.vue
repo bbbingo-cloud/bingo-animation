@@ -19,7 +19,7 @@
             <span>{{ state.user.nickname }}</span>
           </button>
           <div class="user-dropdown" :class="{ open: state.userMenuOpen }">
-            <button @click="openUserCenter; state.userMenuOpen=false">用户中心</button>
+            <button @click="openUserCenter()">用户中心</button>
             <button @click="state.view='watch'; loadWatchlist(); state.userMenuOpen=false">我的追番</button>
             <button @click="state.view='ratings'; loadCommentRecords(); state.userMenuOpen=false">我的评论</button>
             <button @click="logout">退出</button>
@@ -198,9 +198,15 @@
         <h2 data-en="Reviews">短评</h2>
       </div>
       <div v-if="!state.selected.comments?.length" class="panel empty-state">还没有短评，第一条等你写。</div>
-      <div v-for="c in state.selected.comments" :key="c.id || c.created_at" class="comment">
-        <b>{{ c.user }} · {{ c.created_at }}</b>
-        <p>{{ c.comment }}</p>
+      <div v-else class="panel comment-bili-list">
+        <div v-for="c in state.selected.comments" :key="c.id || c.created_at" class="comment-bili">
+          <div class="comment-bili-avatar">{{ (c.user || 'U').slice(0,1).toUpperCase() }}</div>
+          <div class="comment-bili-body">
+            <div class="comment-bili-name">{{ c.user }}</div>
+            <div class="comment-bili-text">{{ c.comment }}</div>
+            <div class="comment-bili-footer">{{ formatDate(c.created_at) }}</div>
+          </div>
+        </div>
       </div>
       <div class="section-head">
         <h2 data-en="Similar">相似拓展</h2>
@@ -212,15 +218,15 @@
       </div>
     </main>
     <main v-else-if="state.view === 'watch'" key="watch">
-      <div class="page-head"><h1>追番任务清单</h1><p class="muted">所有进度自动同步，回归继续看番。</p></div>
+      <div class="page-head"><h1>追番清单</h1><p class="muted">所有进度自动同步，回归继续看番。</p></div>
       <div v-if="!state.watchlist.length" class="panel empty-state">还没有追番记录，去发现大厅挑一部喜欢的番剧吧。</div>
-      <div v-for="w in state.watchlist" :key="w.id" class="panel watch clickable" @click="openDetail(w.anime.id)">
-        <div>
+      <div v-else class="cards compact-cards discover-cards">
+        <article v-for="(w, i) in state.watchlist" :key="w.id" class="card" :style="{'--i':i}" @click="openDetail(w.anime.id)">
+          <img :src="coverSrc(w.anime.cover_url)" :alt="w.anime.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
           <h3>{{ w.anime.title }}</h3>
-          <p>{{ w.state }} ｜ 进度 {{ w.progress }} / {{ w.anime.episodes }}</p>
-        </div>
-        <span class="watch-badge">{{ w.state }}</span>
-        <progress :value="w.progress" :max="w.anime.episodes"></progress>
+          <p>{{ w.anime.year }} · {{ w.anime.status }}</p>
+          <p class="watch-card-progress">{{ w.state }} · {{ w.progress }}/{{ w.anime.episodes }} 集</p>
+        </article>
       </div>
     </main>
     <main v-else-if="state.view === 'ratings'" key="ratings">
@@ -358,6 +364,7 @@ const fallbackCover = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<s
 function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).trim(); if (!value) return fallbackCover; return value }
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
 async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.register.interests = state.user.interests || [] } catch { logout() } } }
+function formatDate(iso) { if (!iso) return ''; try { const d = new Date(iso); const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` } catch { return iso } }
 function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter' }
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
 function closeModal() { state.modal = '' }

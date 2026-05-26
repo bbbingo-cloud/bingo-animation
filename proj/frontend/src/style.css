@@ -836,24 +836,52 @@ main {
 .detail-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
 .detail-actions button { padding: 11px 20px; border-radius: var(--r-md); }
 
-/* —— 短评 · 相似拓展 —— */
-.comment {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
-  margin: 12px 0;
-  box-shadow: var(--shadow-1);
+/* —— 短评（B站风格） —— */
+.comment-bili-list { padding: 0; overflow: hidden; }
+.comment-bili {
+  display: flex;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
 }
-.comment b {
-  display: block;
-  color: var(--muted);
-  font-size: var(--fs-xs);
+.comment-bili:first-child { padding-top: 4px; }
+.comment-bili:last-child { border-bottom: none; padding-bottom: 4px; }
+.comment-bili-avatar {
+  flex-shrink: 0;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  user-select: none;
+}
+.comment-bili-body { flex: 1; min-width: 0; }
+.comment-bili-name {
+  font-size: var(--fs-sm);
   font-weight: 600;
+  color: var(--accent);
   margin-bottom: 6px;
-  letter-spacing: .02em;
 }
-.comment p { color: var(--ink-2); line-height: 1.7; }
+.comment-bili-text {
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+.comment-bili-footer {
+  margin-top: 10px;
+  font-size: var(--fs-xs);
+  color: var(--muted-2);
+}
+
+/* 追番清单卡片进度标注 */
+.watch-card-progress {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  font-weight: 600;
+}
 
 /* —— 用户中心 —— */
 .user-center h1 { margin-bottom: var(--gap-4); }
