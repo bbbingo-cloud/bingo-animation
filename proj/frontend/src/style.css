@@ -256,6 +256,8 @@ button {
   color: var(--ink);
   font: 600 var(--fs-sm) inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: var(--shadow-1);
   transition:
     transform var(--t-fast) var(--ease-out),
@@ -669,6 +671,9 @@ main {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-1);
   color: var(--ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 .user-trigger:hover { background: var(--surface-2); }
 .avatar, .profile-avatar {

@@ -14,7 +14,7 @@
           <span class="theme-txt">{{ themeLabel }}</span>
         </button>
         <div v-if="state.user" class="account user-menu" ref="userMenuRef">
-          <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen">
+          <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen" @touchend.prevent="state.userMenuOpen = !state.userMenuOpen">
             <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
             <span>{{ state.user.nickname }}</span>
           </button>
@@ -486,6 +486,8 @@ onMounted(() => {
   state.theme = saved
   applyTheme(saved)
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'system') applyTheme('system') })
-  document.addEventListener('click', e => { if (userMenuRef.value && !userMenuRef.value.contains(e.target)) state.userMenuOpen = false })
+  const closeMenuOutside = e => { if (userMenuRef.value && !userMenuRef.value.contains(e.target)) state.userMenuOpen = false }
+  document.addEventListener('click', closeMenuOutside)
+  document.addEventListener('touchstart', closeMenuOutside, { passive: true })
 })
 </script>
