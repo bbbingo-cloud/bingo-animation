@@ -892,12 +892,21 @@ main {
   color: var(--muted-2);
 }
 
-/* 追番清单卡片进度标注 */
-.watch-card-progress {
-  font-size: var(--fs-xs);
-  color: var(--accent);
-  font-weight: 600;
+/* 追番清单卡片进度条 */
+.watch-card-progress { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.wcp-bar {
+  width: 100%; height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  overflow: hidden;
 }
+.wcp-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: width .4s var(--ease-out);
+}
+.wcp-label { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; }
 
 /* —— 用户中心（网易云风格）—— */
 .user-center { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap-4); }

@@ -289,7 +289,10 @@
           <img :src="coverSrc(w.anime.cover_url)" :alt="w.anime.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
           <h3>{{ w.anime.title }}</h3>
           <p>{{ w.anime.year }} · {{ w.anime.status }}</p>
-          <p class="watch-card-progress">{{ w.state }} · {{ w.progress }}/{{ w.anime.episodes }} 集</p>
+          <div class="watch-card-progress">
+            <div class="wcp-bar"><div class="wcp-fill" :style="{ width: w.anime.episodes ? Math.min(100, w.progress / w.anime.episodes * 100) + '%' : '0%' }"></div></div>
+            <span class="wcp-label">{{ w.state }} · {{ w.progress }}/{{ w.anime.episodes }} 集</span>
+          </div>
         </article>
       </div>
     </main>
