@@ -927,7 +927,11 @@ main {
 }
 .profile-info-head h2, .profile-info-head h3 { margin: 0; }
 .profile-edit-actions { display: flex; gap: 8px; }
-.profile-edit-actions button { font-size: var(--fs-xs); padding: 6px 12px; }
+.profile-edit-actions button {
+  font-size: var(--fs-xs); padding: 6px 12px;
+  color: var(--ink); border-color: var(--line-2); font-weight: 600;
+}
+.profile-edit-actions button:hover { color: var(--accent); border-color: var(--accent); }
 
 /* 当前爱好标签 头部：标题 + 右侧按钮 */
 .profile-interests-head {
@@ -935,7 +939,11 @@ main {
   margin: var(--gap-3) 0 12px;
 }
 .profile-interests-head h3 { margin: 0; font-size: var(--fs-base); font-weight: 600; color: var(--ink-2); }
-.profile-interests-head button { font-size: var(--fs-xs); padding: 6px 12px; }
+.profile-interests-head button {
+  font-size: var(--fs-xs); padding: 6px 12px;
+  color: var(--ink); border-color: var(--line-2); font-weight: 600;
+}
+.profile-interests-head button:hover { color: var(--accent); border-color: var(--accent); }
 
 .profile-main { min-height: unset; }
 .profile-main > h2 { margin-bottom: 16px; }
