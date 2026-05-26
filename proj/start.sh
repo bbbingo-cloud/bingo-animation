@@ -73,7 +73,7 @@ else
   "$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements.txt" >/dev/null
   (
     cd "$BACKEND_DIR"
-    "$BACKEND_DIR/.venv/bin/python" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    "$BACKEND_DIR/.venv/bin/python" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
   ) > "$LOG_DIR/backend.log" 2>&1 &
   echo $! > "$BACKEND_PID"
   echo "后端已启动，PID=$(cat "$BACKEND_PID")，日志：$LOG_DIR/backend.log"
