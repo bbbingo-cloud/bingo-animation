@@ -378,7 +378,7 @@ const state = reactive({
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
-  tags: ['热血', '治愈', '搞笑', '百合', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '异世界', '日常', '音乐', '青春', '童年', '魔法少女', '偶像', '国产', '运动', '悬疑', '美食', '剧场版', 'TV', 'OVA', 'WEB', '漫画改', '轻小说改', '小说改', '原创', '游戏改', '漫改', '短片', '欧美', '日本', '中国', '萝卜', '子供向', '京阿尼', 'SHAFT', 'SUNRISE', 'ufotable', 'Type-Moon'],
+  tags: ['热血', '治愈', '搞笑', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '悬疑', '日常', '运动', '音乐', '美食', '国产', '少儿'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
   rating: { score: 10, comment: '' }, watch: { state: '想看', progress: 0 },

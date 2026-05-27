@@ -12,7 +12,7 @@ SECRET = "kunpeng2026"  # change if needed
 
 ROUTES = {
     "backend": f"{BASE}/backend/app",
-    "frontend": f"{BASE}/frontend",
+    "frontend": f"{BASE}/frontend/dist",
     "all": BASE,
 }
 

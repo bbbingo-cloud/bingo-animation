@@ -316,6 +316,9 @@ def localize_tags(tags: list[str]) -> list[str]:
     return [mask_sensitive_text(mapping.get(x, translate_to_chinese(x))) for x in tags]
 
 
+HIDDEN_TAGS = {"B站番剧", "大会员", "会员", "付费", "独家", "限免", "免费", "抢先"}
+
+
 def anime_payload(a: Anime, include_summary: bool = False, translate_text: bool = True):
     raw_title = unescape(a.title or "")
     raw_summary = unescape(a.summary or "")
@@ -323,7 +326,7 @@ def anime_payload(a: Anime, include_summary: bool = False, translate_text: bool 
     raw_cast = unescape(a.cast or "")
     raw_play_url = unescape(a.play_url or "")
     raw_play_source = unescape(a.play_source or "")
-    tags = [unescape(x) for x in a.tags.split(",") if x]
+    tags = [unescape(x) for x in a.tags.split(",") if x and unescape(x) not in HIDDEN_TAGS]
     play_url = raw_play_url
     if raw_play_source == "哔哩哔哩搜索":
         play_url = f"https://search.bilibili.com/all?keyword={quote(raw_title)}"

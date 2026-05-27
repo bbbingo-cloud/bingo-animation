@@ -19,6 +19,58 @@ HEADERS = {
     "Referer": "https://www.bilibili.com/anime/",
     "Accept": "application/json",
 }
+TAG_ALIASES = {
+    "萌系": "治愈",
+    "萌": "治愈",
+    "魔法少女": "魔法",
+    "穿越": "异世界",
+    "智斗": "悬疑",
+    "推理": "悬疑",
+    "刑侦": "悬疑",
+    "武侠": "战斗",
+    "竞技": "运动",
+    "运动竞技": "运动",
+    "特摄": "科幻",
+    "机战": "科幻",
+    "少儿": "少儿",
+    "子供向": "少儿",
+    "国创": "国产",
+    "中国": "国产",
+    "国产动画": "国产",
+    "漫画": "漫画改",
+    "漫改": "漫画改",
+    "小说": "小说改",
+    "轻小说": "小说改",
+    "轻小说改": "小说改",
+}
+TAG_PRIORITY = {
+    "热血": 1,
+    "治愈": 2,
+    "搞笑": 3,
+    "恋爱": 4,
+    "校园": 5,
+    "奇幻": 6,
+    "科幻": 7,
+    "战斗": 8,
+    "冒险": 9,
+    "悬疑": 10,
+    "日常": 11,
+    "运动": 12,
+    "音乐": 13,
+    "美食": 14,
+    "少儿": 15,
+    "魔法": 16,
+    "偶像": 17,
+    "国产": 18,
+    "异世界": 19,
+    "历史": 20,
+    "漫画改": 50,
+    "小说改": 51,
+    "游戏改": 52,
+    "原创": 53,
+    "剧场版": 54,
+}
+IGNORED_TAGS = {"B站番剧", "大会员", "会员", "付费", "独家", "限免", "免费", "抢先"}
 
 
 def _get_json(url: str, timeout: int = 15) -> dict:
@@ -41,11 +93,40 @@ def _parse_episodes(index_show: str, total: int) -> int:
     return int(m.group(1)) if m else 12
 
 
+def _tag_values(value) -> list[str]:
+    if not value:
+        return []
+    if isinstance(value, str):
+        return [x.strip() for x in re.split(r"[,，/、\s]+", value) if x.strip()]
+    if isinstance(value, list):
+        tags: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                tags.append(item.strip())
+            elif isinstance(item, dict):
+                tags.append(str(item.get("name") or item.get("title") or "").strip())
+        return [x for x in tags if x]
+    return []
+
+
+def _normalize_tags(brief: dict, detail: dict | None) -> str:
+    raw: list[str] = []
+    for source in (detail or {}, brief):
+        for key in ("styles", "style", "style_name", "new_ep_tags"):
+            raw.extend(_tag_values(source.get(key)))
+    tags: list[str] = []
+    for tag in raw:
+        tag = TAG_ALIASES.get(tag, tag)
+        if tag and tag not in tags and tag not in IGNORED_TAGS:
+            tags.append(tag)
+    tags.sort(key=lambda x: (TAG_PRIORITY.get(x, 100), x))
+    return ",".join(tags[:8]) if tags else "动画"
+
+
 def _build_anime(season_id: int, brief: dict, detail: dict | None) -> dict:
     title = (detail or {}).get("title") or brief.get("title") or f"Bilibili-{season_id}"
     cover = (detail or {}).get("cover") or brief.get("cover") or ""
-    styles = (detail or {}).get("styles") or []
-    tags = ",".join(styles[:8]) if styles else "B站番剧"
+    tags = _normalize_tags(brief, detail)
     rating = ((detail or {}).get("rating") or {}).get("score")
     if not rating:
         try:

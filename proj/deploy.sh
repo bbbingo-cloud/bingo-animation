@@ -42,7 +42,7 @@ RESP=$(curl -s -X POST \
   "http://$VM:$PORT/deploy/$TARGET?secret=$SECRET" \
   -H "Content-Type: application/octet-stream" \
   --data-binary @/tmp/deploy.tar.gz \
-  --max-time 30)
+  --max-time 180)
 
 echo "Server: $RESP"
 echo "Done. http://$VM:8080"
