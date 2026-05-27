@@ -118,14 +118,14 @@
               <span class="msi">tune</span><span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
             </button>
           </div>
-          <div class="filters inline-filters" v-show="state.filtersOpen">
-            <input v-model="state.filters.q" placeholder="搜索动漫">
-            <select v-model="state.filters.tag"><option value="">全部标签</option><option v-for="t in state.tags" :key="t">{{ t }}</option></select>
-            <input v-model="state.filters.year" placeholder="年份">
-            <input v-model="state.filters.min_score" placeholder="最低评分">
-            <select v-model="state.filters.status_text"><option value="">全部状态</option><option>连载</option><option>完结</option></select>
-            <button class="primary" @click="loadAnimes(1)" :disabled="state.searching">{{ state.searching ? '搜索中…' : '筛选' }}</button>
-          </div>
+          <form class="filters inline-filters" v-show="state.filtersOpen" @submit.prevent="applyFilters">
+            <input v-model.trim="state.filters.q" placeholder="搜索动漫">
+            <select v-model="state.filters.tag" @change="applyFilters"><option value="">全部标签</option><option v-for="t in state.tags" :key="t">{{ t }}</option></select>
+            <input v-model.trim="state.filters.year" placeholder="年份">
+            <input v-model.trim="state.filters.min_score" placeholder="最低评分">
+            <select v-model="state.filters.status_text" @change="applyFilters"><option value="">全部状态</option><option>连载</option><option>完结</option></select>
+            <button class="primary" type="submit" :disabled="state.searching">{{ state.searching ? '搜索中…' : '筛选' }}</button>
+          </form>
           <p v-if="state.searching" class="muted">正在搜索，请稍候...</p>
           <p v-else-if="!state.animes.length" class="muted">没有找到符合条件的番剧</p>
           <div class="cards compact-cards discover-cards">
@@ -455,7 +455,9 @@ async function uploadAvatar(event) { const file = event.target.files?.[0]; if (!
 async function changePassword() { try { await request('/me/password', { method: 'PUT', body: JSON.stringify(state.password) }); flash('密码已修改，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error('请输入账号')); return } if (state.forgotPw.username1 !== state.forgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.forgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.forgotPw.username1, new_password: state.forgotPw.new_password }) }); flash('密码已重置，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests }) }); state.user.interests = data.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
-async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(state.filters).forEach(([k, v]) => { if (v) p.append(k, v) }); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
+function normalizedFilters() { const values = {}; Object.entries(state.filters).forEach(([k, v]) => { const value = String(v ?? '').trim(); if (value) values[k] = value }); return values }
+async function applyFilters() { await loadAnimes(1) }
+async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
 async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
 async function refreshSimilar() { if (!state.selected || state.similarRefreshing) return; state.similarRefreshing = true; state.similarLoading = true; try { state.similar = (await request(`/animes/${state.selected.id}/similar?refresh=true`)).map(localizeAnime) } catch (e) { fail(e) } finally { state.similarRefreshing = false; state.similarLoading = false } }
