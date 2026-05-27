@@ -19,8 +19,8 @@ case "$TARGET" in
     tar czf /tmp/deploy.tar.gz .
     ;;
   backend)
-    cd "$PROJ/backend"
-    tar czf /tmp/deploy.tar.gz app/
+    cd "$PROJ/backend/app"
+    tar czf /tmp/deploy.tar.gz .
     ;;
   all)
     echo "Building frontend..."

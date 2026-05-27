@@ -204,6 +204,15 @@ class BangumiImportIn(BaseModel):
     sleep_seconds: float = Field(default=1.0, ge=0.2, le=10)
 
 
+class BilibiliImportIn(BaseModel):
+    max_items: int = Field(default=300, ge=1, le=5000)
+    page_size: int = Field(default=20, ge=1, le=30)
+    sleep_seconds: float = Field(default=0.4, ge=0.2, le=10)
+    enrich_detail: bool = True
+    clear_before: bool = False
+    order: int = Field(default=2, ge=0, le=10)
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -785,6 +794,34 @@ def put_settings(data: SettingIn, request: Request, admin: User = Depends(admin_
     db.commit()
     log_action(db, request, admin.username, "更新系统参数", admin.id)
     return {"message": "设置已保存"}
+
+
+@app.delete("/api/admin/animes")
+def clear_animes(request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    from app.bilibili_importer import clear_all_animes
+    result = clear_all_animes(db)
+    log_action(db, request, admin.username, f"清空动漫库（{result['deleted']} 条）", admin.id)
+    return result
+
+
+@app.post("/api/admin/bilibili/import")
+def import_bilibili(data: BilibiliImportIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    from app.bilibili_importer import import_bilibili_animes
+    result = import_bilibili_animes(
+        db=db,
+        max_items=data.max_items,
+        page_size=data.page_size,
+        sleep_seconds=data.sleep_seconds,
+        enrich_detail=data.enrich_detail,
+        clear_before=data.clear_before,
+        order=data.order,
+    )
+    log_action(
+        db, request, admin.username,
+        f"B站导入：清{result['cleared']} 新{result['created']} 改{result['updated']}",
+        admin.id,
+    )
+    return result
 
 
 @app.post("/api/admin/bangumi/import")
