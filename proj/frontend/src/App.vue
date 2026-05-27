@@ -1,7 +1,7 @@
 <template>
   <div class="app">
     <header class="topbar">
-      <div class="brand" @click="state.view='home'">bbbingoanime</div>
+      <div class="brand" @click="state.view='home'">冰枸动漫网</div>
       <nav>
         <button @click="state.view='home'"><span class="msi">explore</span>发现大厅</button>
         <button v-if="state.user" @click="state.view='watch'; loadWatchlist()"><span class="msi">bookmark</span>追番清单</button>
