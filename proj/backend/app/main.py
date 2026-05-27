@@ -560,7 +560,7 @@ def anime_detail(anime_id: int, request: Request, db: Session = Depends(get_db))
     anime.clicks += 1
     db.commit()
     comments = db.query(AnimeComment).filter(AnimeComment.anime_id == anime_id).order_by(AnimeComment.created_at.desc()).limit(50).all()
-    data = anime_payload(anime, include_summary=True, translate_text=True)
+    data = anime_payload(anime, include_summary=True, translate_text=False)
     data["comments"] = [{"id": c.id, "user": c.user.nickname, "comment": c.comment, "created_at": c.created_at.isoformat()} for c in comments]
     return data
 

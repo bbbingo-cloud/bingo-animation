@@ -356,13 +356,19 @@ import { computed, onMounted, reactive, ref } from 'vue'
 const API = import.meta.env.VITE_API_BASE || '/api'
 
 async function request(path, options = {}) {
-  const token = localStorage.getItem('token')
-  const headers = options.body instanceof FormData ? { ...(options.headers || {}) } : { 'Content-Type': 'application/json', ...(options.headers || {}) }
-  if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`${API}${path}`, { ...options, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.detail || `请求失败（${res.status}）`)
-  return data
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20000)
+  try {
+    const token = localStorage.getItem('token')
+    const headers = options.body instanceof FormData ? { ...(options.headers || {}) } : { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const res = await fetch(`${API}${path}`, { ...options, headers, signal: controller.signal })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.detail || `请求失败（${res.status}）`)
+    return data
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 const userMenuRef = ref(null)
@@ -451,7 +457,7 @@ async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error
 async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests }) }); state.user.interests = data.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
 async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(state.filters).forEach(([k, v]) => { if (v) p.append(k, v) }); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
-async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(fail).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
+async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
 async function refreshSimilar() { if (!state.selected || state.similarRefreshing) return; state.similarRefreshing = true; state.similarLoading = true; try { state.similar = (await request(`/animes/${state.selected.id}/similar?refresh=true`)).map(localizeAnime) } catch (e) { fail(e) } finally { state.similarRefreshing = false; state.similarLoading = false } }
 function openWatchEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'watchEdit' }
 function openRatingEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'ratingEdit' }
@@ -492,5 +498,6 @@ onMounted(() => {
   const closeMenuOutside = e => { if (userMenuRef.value && !userMenuRef.value.contains(e.target)) state.userMenuOpen = false }
   document.addEventListener('click', closeMenuOutside)
   document.addEventListener('touchstart', closeMenuOutside, { passive: true })
+  setInterval(() => { fetch(`${API}/animes?limit=1`).catch(() => {}) }, 20000)
 })
 </script>
