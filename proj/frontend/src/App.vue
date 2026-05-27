@@ -378,7 +378,7 @@ const state = reactive({
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
-  tags: ['热血', '治愈', '悬疑', '科幻', '奇幻', '冒险', '日常', '异世界', '音乐', '战斗', '美食', '青春'],
+  tags: ['热血', '治愈', '搞笑', '百合', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '异世界', '日常', '音乐', '青春', '童年', '魔法少女', '偶像', '国产', '运动', '悬疑', '美食'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
   rating: { score: 10, comment: '' }, watch: { state: '想看', progress: 0 },
