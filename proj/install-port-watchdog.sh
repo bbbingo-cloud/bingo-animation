@@ -27,11 +27,11 @@ EOF
 
 cat > "$TIMER_FILE" <<EOF
 [Unit]
-Description=Run anime platform port watchdog every 30 seconds
+Description=Run anime platform port watchdog every 10 seconds
 
 [Timer]
 OnBootSec=20s
-OnUnitActiveSec=30s
+OnUnitActiveSec=10s
 AccuracySec=5s
 Unit=anime-port-watchdog.service
 
