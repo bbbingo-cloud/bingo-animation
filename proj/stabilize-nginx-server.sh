@@ -172,6 +172,8 @@ set -u
 LOG=/opt/anime-platform/logs/healthcheck.log
 mkdir -p /opt/anime-platform/logs
 touch "$LOG"
+exec 9>/run/anime-platform-healthcheck.lock
+flock -n 9 || exit 0
 
 now() { date '+%F %T'; }
 log() { echo "[$(now)] $*" >> "$LOG"; }
@@ -260,7 +262,7 @@ ensure_listen nginx 8080 nginx
 ensure_listen deploy 9999 anime-deploy
 ensure_listen backend 18080 anime-backend
 ensure_http backend-local http://127.0.0.1:18080/api/animes?limit=1 anime-backend
-ensure_http nginx-api http://127.0.0.1:8080/api/animes?limit=1 nginx
+ensure_http nginx-api http://127.0.0.1:8080/api/animes?limit=1 anime-backend
 ensure_http deploy-local http://127.0.0.1:9999/status anime-deploy
 CHECK
 chmod 755 /usr/local/sbin/anime-platform-healthcheck
