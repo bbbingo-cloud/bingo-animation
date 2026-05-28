@@ -360,8 +360,12 @@
         <h2>提交本站评分与评论</h2>
         <h3>{{ state.selected.title }}</h3>
         <input v-model.number="state.rating.score" type="number" min="1" max="10" placeholder="评分 1-10">
-        <textarea v-model="state.rating.comment" maxlength="500" placeholder="短评：一句话评价，适合快速吐槽或推荐"></textarea>
-        <textarea v-model="state.rating.long_comment" maxlength="2000" placeholder="长评：写下更完整的观后感、剧情分析或推荐理由"></textarea>
+        <div class="review-tabs modal-review-tabs">
+          <button :class="{active: state.ratingTab === 'short'}" @click="state.ratingTab='short'">写短评</button>
+          <button :class="{active: state.ratingTab === 'long'}" @click="state.ratingTab='long'">写长评</button>
+        </div>
+        <textarea v-if="state.ratingTab === 'short'" v-model="state.rating.comment" maxlength="500" placeholder="短评：一句话评价，适合快速吐槽或推荐"></textarea>
+        <textarea v-else v-model="state.rating.long_comment" maxlength="2000" placeholder="长评：写下更完整的观后感、剧情分析或推荐理由"></textarea>
         <button class="primary" @click="submitRating">提交评分/评论</button>
       </section>
     </div>
@@ -393,7 +397,7 @@ async function request(path, options = {}) {
 const userMenuRef = ref(null)
 
 const state = reactive({
-  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', reviewTab: 'short', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', reviewTab: 'short', ratingTab: 'short', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
@@ -485,7 +489,7 @@ async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === sta
 async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; state.reviewTab = 'short'; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
 async function refreshSimilar() { if (!state.selected || state.similarRefreshing) return; state.similarRefreshing = true; state.similarLoading = true; try { state.similar = (await request(`/animes/${state.selected.id}/similar?refresh=true`)).map(localizeAnime) } catch (e) { fail(e) } finally { state.similarRefreshing = false; state.similarLoading = false } }
 function openWatchEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'watchEdit' }
-function openRatingEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'ratingEdit' }
+function openRatingEdit() { if (!state.user) { openAuth('login'); return } state.ratingTab = 'short'; state.modal = 'ratingEdit' }
 async function submitRating() { try { await request(`/animes/${state.selected.id}/rating`, { method: 'POST', body: JSON.stringify(state.rating) }); closeModal(); flash('评分/评论成功'); await loadCommentRecords(); await loadRecommendations(); await openDetail(state.selected.id); state.rating.comment = ''; state.rating.long_comment = '' } catch (e) { fail(e) } }
 async function updateWatch() { try { await request(`/watchlist/${state.selected.id}`, { method: 'PUT', body: JSON.stringify(state.watch) }); closeModal(); flash('追番进度已更新'); await loadWatchlist(); await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }

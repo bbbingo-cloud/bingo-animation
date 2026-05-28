@@ -891,6 +891,14 @@ main {
   color: #fff;
   box-shadow: var(--shadow-1);
 }
+.modal-review-tabs {
+  width: 100%;
+  margin: 4px 0 2px;
+}
+.modal-review-tabs button {
+  flex: 1;
+  justify-content: center;
+}
 .comment-bili-list { padding: 0; overflow: hidden; }
 .comment-bili {
   display: flex;
