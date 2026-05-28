@@ -11,8 +11,10 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 echo '=== stop bad watchdog ==='
-systemctl stop anime-port-watchdog.service anime-port-watchdog.timer || true
-systemctl disable anime-port-watchdog.service anime-port-watchdog.timer || true
+if systemctl list-unit-files 'anime-port-watchdog.*' --no-legend | grep -q anime-port-watchdog; then
+  systemctl stop anime-port-watchdog.service anime-port-watchdog.timer 2>/dev/null || true
+  systemctl disable anime-port-watchdog.service anime-port-watchdog.timer 2>/dev/null || true
+fi
 rm -f /etc/systemd/system/anime-port-watchdog.service /etc/systemd/system/anime-port-watchdog.timer
 pkill -9 -f 'keep-anime-ports-alive|gunicorn|uvicorn|deploy-server.py' || true
 

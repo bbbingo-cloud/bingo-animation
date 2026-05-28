@@ -73,8 +73,11 @@ class DeployHandler(BaseHTTPRequestHandler):
 
         subprocess.run(["chown", "-R", "bbbingo:bbbingo", BASE], check=False)
         subprocess.run(["chmod", "-R", "755", BASE], check=False)
-        restart_backend()
-        self._ok(f"deployed {len(data)} bytes to {dest}, permissions fixed, backend restarting\n")
+        if target in {"backend", "all"}:
+            restart_backend()
+            self._ok(f"deployed {len(data)} bytes to {dest}, permissions fixed, backend restarting\n")
+        else:
+            self._ok(f"deployed {len(data)} bytes to {dest}, permissions fixed\n")
 
     def _ok(self, msg):
         self.send_response(200)

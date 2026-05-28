@@ -174,15 +174,15 @@
         <div class="profile-overview">
           <div><span>昵称</span><b>{{ state.user.nickname }}</b></div>
           <div><span>账号</span><b>{{ state.user.username }}</b></div>
-          <div><span>兴趣数量</span><b>{{ state.user.interests?.length || 0 }}</b></div>
+          <div><span>兴趣数量</span><b>{{ validUserInterests.length }}</b></div>
         </div>
         <div class="profile-interests-head">
           <h3>当前爱好标签</h3>
           <button class="ghost" @click="openUserPanel('interests')"><span class="msi">label</span>修改爱好标签</button>
         </div>
         <div class="chips readonly-chips">
-          <span v-for="t in state.user.interests" :key="t">{{ t }}</span>
-          <span v-if="!state.user.interests?.length">还没有选择兴趣标签</span>
+          <span v-for="t in validUserInterests" :key="t">{{ t }}</span>
+          <span v-if="!validUserInterests.length">还没有选择兴趣标签</span>
         </div>
       </section>
 
@@ -389,6 +389,7 @@ const state = reactive({
 })
 
 const isAdmin = computed(() => state.user?.role === 'admin')
+const validUserInterests = computed(() => (state.user?.interests || []).filter(t => state.tags.includes(t)))
 const paginationPages = computed(() => { const t = state.animeTotalPages, c = state.animePage; if (t <= 7) return Array.from({length: t}, (_, i) => i + 1); if (c <= 4) return [1, 2, 3, 4, 5, '...', t]; if (c >= t - 3) return [1, '...', t-4, t-3, t-2, t-1, t]; return [1, '...', c-1, c, c+1, '...', t] })
 
 function flash(msg) { state.notice = msg; setTimeout(() => { state.notice = '' }, 2200) }
@@ -441,7 +442,7 @@ function cleanPlayUrl(anime) { const playUrl = decodeHtmlText(anime.play_url || 
 const fallbackCover = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="440" viewBox="0 0 320 440"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8edff"/><stop offset="1" stop-color="#f8fbff"/></linearGradient></defs><rect width="320" height="440" rx="28" fill="url(#g)"/><circle cx="160" cy="166" r="54" fill="#d7e1ff"/><path d="M118 274h84M96 314h128" stroke="#9cadde" stroke-width="18" stroke-linecap="round"/><text x="160" y="386" text-anchor="middle" font-size="26" font-weight="800" fill="#3157d5">暂无封面</text></svg>')}`
 function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).trim(); if (!value) return fallbackCover; return value }
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
-async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.register.interests = state.user.interests || [] } catch { logout() } } }
+async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || [] } catch { logout() } } }
 function formatDate(iso) { if (!iso) return ''; try { const s = String(iso).replace(' ', 'T'); const utc = new Date(/[Zz]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z'); const bj = new Date(utc.getTime() + 8 * 3600000); const pad = n => String(n).padStart(2, '0'); return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth()+1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}` } catch { return String(iso) } }
 function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter'; if (!state.watchlist.length) loadWatchlist(); if (!state.commentRecords.length) loadCommentRecords() }
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
@@ -456,7 +457,7 @@ async function saveProfile() { try { state.user = await request('/me/profile', {
 async function uploadAvatar(event) { const file = event.target.files?.[0]; if (!file) return; try { const form = new FormData(); form.append('file', file); state.user = await request('/me/avatar', { method: 'POST', body: form }); state.profile.avatar_url = state.user.avatar_url || ''; flash('头像已上传') } catch (e) { fail(new Error(e.message.includes('404') ? '头像上传接口不存在，请重启后端服务后再试' : e.message)) } finally { event.target.value = '' } }
 async function changePassword() { try { await request('/me/password', { method: 'PUT', body: JSON.stringify(state.password) }); flash('密码已修改，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error('请输入账号')); return } if (state.forgotPw.username1 !== state.forgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.forgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.forgotPw.username1, new_password: state.forgotPw.new_password }) }); flash('密码已重置，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
-async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests }) }); state.user.interests = data.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
+async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests.filter(t => state.tags.includes(t)) }) }); state.user.interests = data.interests.filter(t => state.tags.includes(t)); state.register.interests = state.user.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
 function normalizedFilters() { const values = {}; Object.entries(state.filters).forEach(([k, v]) => { const value = String(v ?? '').trim(); if (value) values[k] = value }); return values }
 async function applyFilters() { await loadAnimes(1) }
 async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }

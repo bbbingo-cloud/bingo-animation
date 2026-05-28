@@ -317,6 +317,16 @@ def localize_tags(tags: list[str]) -> list[str]:
 
 
 HIDDEN_TAGS = {"B站番剧", "大会员", "会员", "付费", "独家", "限免", "免费", "抢先"}
+MAINSTREAM_INTEREST_TAGS = {"热血", "治愈", "搞笑", "恋爱", "校园", "奇幻", "科幻", "战斗", "冒险", "悬疑", "日常", "运动", "音乐", "美食", "国产", "少儿"}
+
+
+def valid_interests(values: list[str]) -> list[str]:
+    tags = []
+    for value in values:
+        tag = unescape(str(value or "").strip())
+        if tag in MAINSTREAM_INTEREST_TAGS and tag not in tags:
+            tags.append(tag)
+    return tags[:10]
 
 
 def anime_payload(a: Anime, include_summary: bool = False, translate_text: bool = True):
@@ -349,13 +359,14 @@ def anime_payload(a: Anime, include_summary: bool = False, translate_text: bool 
 
 
 def user_payload(user: User):
+    interests = valid_interests(user.interests.split(",") if user.interests else [])
     return {
         "id": user.id,
         "username": user.username,
         "nickname": user.nickname,
         "avatar_url": user.avatar_url or "",
         "role": user.role,
-        "interests": user.interests.split(",") if user.interests else [],
+        "interests": interests,
     }
 
 
@@ -460,7 +471,7 @@ def image_proxy(url: str):
 def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
     if db.query(User).filter(User.username == data.username).first():
         raise HTTPException(status_code=400, detail="用户名已存在")
-    user = User(username=data.username, nickname=data.nickname, password_hash=hash_password(data.password), interests=",".join(data.interests[:10]))
+    user = User(username=data.username, nickname=data.nickname, password_hash=hash_password(data.password), interests=",".join(valid_interests(data.interests)))
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -538,10 +549,11 @@ def reset_password(data: ResetPasswordIn, request: Request, db: Session = Depend
 
 @app.put("/api/me/interests")
 def update_interests(data: InterestsIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    user.interests = ",".join(data.interests[:10])
+    interests = valid_interests(data.interests)
+    user.interests = ",".join(interests)
     db.commit()
     log_action(db, request, user.username, "更新兴趣标签", user.id)
-    return {"interests": data.interests[:10]}
+    return {"interests": interests}
 
 
 @app.get("/api/animes")
@@ -683,7 +695,7 @@ def recommendations(refresh: bool = False, user: User = Depends(current_user), d
     setting = db.query(SystemSetting).first() or SystemSetting()
     watched = {x.anime_id for x in db.query(WatchItem).filter(WatchItem.user_id == user.id).all()}
     rated = {x.anime_id for x in db.query(Rating).filter(Rating.user_id == user.id).all()}
-    interests = set(user.interests.split(",")) if user.interests else set()
+    interests = set(valid_interests(user.interests.split(",") if user.interests else []))
     cf = cf_scores(db, user)
     animes = db.query(Anime).all()
     max_clicks = max((anime.clicks or 0 for anime in animes), default=0)
