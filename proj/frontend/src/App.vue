@@ -9,6 +9,10 @@
         <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()"><span class="msi">admin_panel_settings</span>管理控制台</button>
       </nav>
       <div class="topbar-right">
+        <form class="topbar-search" @submit.prevent="submitTopSearch">
+          <span class="msi">search</span>
+          <input v-model.trim="state.filters.q" placeholder="搜索动漫番剧">
+        </form>
         <button class="theme-btn" @click="toggleTheme" :title="themeLabel">
           <span class="msi theme-icon">{{ state.theme === 'dark' ? 'dark_mode' : state.theme === 'light' ? 'light_mode' : 'brightness_auto' }}</span>
           <span class="theme-txt">{{ themeLabel }}</span>
@@ -119,7 +123,6 @@
             </button>
           </div>
           <form class="filters inline-filters" v-show="state.filtersOpen" @submit.prevent="applyFilters">
-            <input v-model.trim="state.filters.q" placeholder="搜索动漫">
             <select v-model="state.filters.tag" @change="applyFilters"><option value="">全部标签</option><option v-for="t in state.tags" :key="t">{{ t }}</option></select>
             <input v-model.trim="state.filters.year" placeholder="年份">
             <input v-model.trim="state.filters.min_score" placeholder="最低评分">
@@ -529,6 +532,7 @@ async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error
 async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests.filter(t => state.tags.includes(t)) }) }); state.user.interests = data.interests.filter(t => state.tags.includes(t)); state.register.interests = state.user.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
 function normalizedFilters() { const values = {}; Object.entries(state.filters).forEach(([k, v]) => { const value = String(v ?? '').trim(); if (value) values[k] = value }); return values }
 async function applyFilters() { await loadAnimes(1) }
+async function submitTopSearch() { state.view = 'home'; await applyFilters() }
 async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
 async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; state.reviewTab = 'short'; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
