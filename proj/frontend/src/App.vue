@@ -36,7 +36,7 @@
     <div v-if="state.notice" class="toast">{{ state.notice }}</div>
 
     <div v-if="state.modal === 'auth'" class="modal-mask" @click.self="closeModal">
-      <section class="panel modal-card auth-card" v-if="state.authMode === 'login'">
+      <section class="panel modal-card auth-card" v-if="state.authMode === 'login'" @keydown.enter.prevent="login">
         <button class="modal-close" @click="closeModal">×</button>
         <h2>账号登录</h2>
         <input v-model="state.login.username" placeholder="用户名">
@@ -80,7 +80,7 @@
     </div>
 
     <div v-if="state.modal === 'adminLogin'" class="modal-mask" @click.self="closeModal">
-      <section class="panel modal-card auth-card admin-card">
+      <section class="panel modal-card auth-card admin-card" @keydown.enter.prevent="adminLoginFn">
         <button class="modal-close" @click="closeModal">×</button>
         <div class="admin-login-badge"><span class="msi">shield</span>管理员专属入口</div>
         <h2>管理员登录</h2>
@@ -422,15 +422,19 @@ const API = import.meta.env.VITE_API_BASE || '/api'
 
 async function request(path, options = {}) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 20000)
+  const { timeout = 12000, ...fetchOptions } = options
+  const timer = setTimeout(() => controller.abort(), timeout)
   try {
     const token = localStorage.getItem('token')
     const headers = options.body instanceof FormData ? { ...(options.headers || {}) } : { 'Content-Type': 'application/json', ...(options.headers || {}) }
     if (token) headers.Authorization = `Bearer ${token}`
-    const res = await fetch(`${API}${path}`, { ...options, headers, signal: controller.signal })
+    const res = await fetch(`${API}${path}`, { ...fetchOptions, headers, signal: controller.signal })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `请求失败（${res.status}）`)
     return data
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('请求超时，请稍后重试')
+    throw e
   } finally {
     clearTimeout(timer)
   }
@@ -532,7 +536,7 @@ async function saveInterests() { try { const data = await request('/me/interests
 function normalizedFilters() { const values = {}; Object.entries(state.filters).forEach(([k, v]) => { const value = String(v ?? '').trim(); if (value) values[k] = value }); return values }
 async function applyFilters() { await loadAnimes(1) }
 async function submitTopSearch() { state.view = 'home'; await applyFilters() }
-async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
+async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`, { timeout: 8000 }); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
 async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; state.reviewTab = 'short'; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
 async function refreshSimilar() { if (!state.selected || state.similarRefreshing) return; state.similarRefreshing = true; state.similarLoading = true; try { state.similar = (await request(`/animes/${state.selected.id}/similar?refresh=true`)).map(localizeAnime) } catch (e) { fail(e) } finally { state.similarRefreshing = false; state.similarLoading = false } }
@@ -545,14 +549,14 @@ async function updateWatch() { try { await request(`/watchlist/${state.selected.
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }
 async function loadCommentRecords() { if (state.user) { const localRows = state.commentRecords.filter(x => String(x.id).startsWith('local-')); const serverRows = (await request('/me/comments')).map(x => ({ ...x, anime: localizeAnime(x.anime) })); state.commentRecords = [...localRows, ...serverRows] } }
 async function deleteComment(id) { try { if (!String(id).startsWith('local-')) await request(`/me/comments/${id}`, { method: 'DELETE' }); state.commentRecords = state.commentRecords.filter(x => x.id !== id); if (state.selected) await openDetail(state.selected.id); flash('评论已删除') } catch (e) { fail(e) } }
-async function loadRecommendations(refresh = false) { if (state.user) state.recommendations = (await request(`/recommendations${refresh ? '?refresh=true' : ''}`)).map(localizeAnime) }
-async function refreshRecommendations() { if (!state.user || state.recommendationRefreshing) return; state.recommendationRefreshing = true; try { state.recommendations = (await request('/recommendations?refresh=true')).map(localizeAnime) } catch (e) { fail(e) } finally { state.recommendationRefreshing = false } }
+async function loadRecommendations(refresh = false) { if (state.user) state.recommendations = (await request(`/recommendations${refresh ? '?refresh=true' : ''}`, { timeout: 8000 })).map(localizeAnime) }
+async function refreshRecommendations() { if (!state.user || state.recommendationRefreshing) return; state.recommendationRefreshing = true; try { state.recommendations = (await request('/recommendations?refresh=true', { timeout: 8000 })).map(localizeAnime) } catch (e) { fail(e) } finally { state.recommendationRefreshing = false } }
 async function loadAdmin() { if (!isAdmin.value) return; state.dashboard = await request('/admin/dashboard'); state.settings = await request('/admin/settings'); state.logs = await request('/admin/audit-logs'); const res = await request('/animes?limit=200'); state.adminAnimes = res.items.map(localizeAnime) }
 async function saveSettings() { try { await request('/admin/settings', { method: 'PUT', body: JSON.stringify(state.settings) }); flash('参数已保存'); await loadAdmin() } catch (e) { fail(e) } }
 async function createAnime() { try { const payload = { ...state.form, tags: state.form.tags.split(',').map(x => x.trim()).filter(Boolean) }; await request('/admin/animes', { method: 'POST', body: JSON.stringify(payload) }); flash('动漫已新增'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e) } }
 async function deleteAnime(id) { try { await request(`/admin/animes/${id}`, { method: 'DELETE' }); flash('删除成功'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e) } }
-async function importBangumi() { try { state.bangumi.result = '正在导入，请稍候...'; const payload = { keywords: state.bangumi.keywords.split(',').map(x => x.trim()).filter(Boolean), max_items: state.bangumi.max_items, page_size: state.bangumi.page_size, sleep_seconds: state.bangumi.sleep_seconds }; const result = await request('/admin/bangumi/import', { method: 'POST', body: JSON.stringify(payload) }); state.bangumi.result = `新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}，错误 ${result.errors.length}`; flash('Bangumi 导入完成'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e); state.bangumi.result = '导入失败' } }
-async function loadAll() { try { await loadMe(); await Promise.all([loadAnimes(1, true), loadRecommendations(true), loadWatchlist(), loadCommentRecords()]); await loadAdmin() } catch (e) { fail(e) } }
+async function importBangumi() { try { state.bangumi.result = '正在导入，请稍候...'; const payload = { keywords: state.bangumi.keywords.split(',').map(x => x.trim()).filter(Boolean), max_items: state.bangumi.max_items, page_size: state.bangumi.page_size, sleep_seconds: state.bangumi.sleep_seconds }; const result = await request('/admin/bangumi/import', { method: 'POST', body: JSON.stringify(payload), timeout: 180000 }); state.bangumi.result = `新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}，错误 ${result.errors.length}`; flash('Bangumi 导入完成'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e); state.bangumi.result = '导入失败' } }
+async function loadAll() { try { await loadMe(); await loadAnimes(1, true) } catch (e) { fail(e) } const jobs = []; if (state.user) jobs.push(loadRecommendations(true), loadWatchlist(), loadCommentRecords()); if (isAdmin.value) jobs.push(loadAdmin()); Promise.allSettled(jobs).then(rows => { const bad = rows.find(x => x.status === 'rejected'); if (bad) fail(bad.reason) }) }
 
 function applyTheme(t) {
   const root = document.documentElement

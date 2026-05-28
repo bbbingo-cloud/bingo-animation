@@ -79,7 +79,7 @@ User=bbbingo
 WorkingDirectory=/opt/anime-platform/backend
 Environment=PYTHONUNBUFFERED=1
 Environment=MALLOC_ARENA_MAX=2
-ExecStart=/opt/anime-platform/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18080 --workers 1 --timeout-keep-alive 20 --limit-concurrency 20
+ExecStart=/opt/anime-platform/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18080 --workers 2 --timeout-keep-alive 20 --limit-concurrency 80
 Restart=always
 RestartSec=5
 KillMode=control-group

@@ -428,6 +428,12 @@ def init_db():
         db.execute(text("PRAGMA journal_mode=WAL"))
         db.execute(text("PRAGMA synchronous=NORMAL"))
         db.execute(text("PRAGMA busy_timeout=30000"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_ratings_user_score ON ratings(user_id, score)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_ratings_anime_score ON ratings(anime_id, score)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_watch_items_user_updated ON watch_items(user_id, updated_at)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_comments_user_created ON anime_comments(user_id, created_at)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_comments_anime_created ON anime_comments(anime_id, created_at)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS idx_replies_comment_created ON comment_replies(comment_id, created_at)"))
         db.commit()
         user_columns = [row[1] for row in db.execute(text("PRAGMA table_info(users)")).all()]
         if "avatar_url" not in user_columns:
@@ -744,16 +750,14 @@ def tag_similarity(a: Anime, b: Anime) -> float:
 
 
 def cf_scores(db: Session, user: User):
-    liked = db.query(Rating).filter(Rating.user_id == user.id, Rating.score >= 4).all()
-    liked_ids = {x.anime_id for x in liked}
-    scores = {}
-    for r in liked:
-        other_users = db.query(Rating.user_id).filter(Rating.anime_id == r.anime_id, Rating.score >= 4, Rating.user_id != user.id).all()
-        for (uid,) in other_users:
-            for rr in db.query(Rating).filter(Rating.user_id == uid, Rating.score >= 4).all():
-                if rr.anime_id not in liked_ids:
-                    scores[rr.anime_id] = scores.get(rr.anime_id, 0) + rr.score
-    return scores
+    liked_ids = {anime_id for (anime_id,) in db.query(Rating.anime_id).filter(Rating.user_id == user.id, Rating.score >= 4).all()}
+    if not liked_ids:
+        return {}
+    other_user_ids = [uid for (uid,) in db.query(Rating.user_id).filter(Rating.anime_id.in_(liked_ids), Rating.score >= 4, Rating.user_id != user.id).distinct().all()]
+    if not other_user_ids:
+        return {}
+    rows = db.query(Rating.anime_id, func.sum(Rating.score)).filter(Rating.user_id.in_(other_user_ids), Rating.score >= 4, ~Rating.anime_id.in_(liked_ids)).group_by(Rating.anime_id).all()
+    return {anime_id: float(score or 0) for anime_id, score in rows}
 
 
 CLICK_WEIGHT = 0.35
