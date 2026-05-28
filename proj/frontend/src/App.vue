@@ -242,7 +242,7 @@
           <p>{{ state.selected.summary }}</p>
           <p v-if="state.selected.original_summary" class="original-title">原文简介：{{ state.selected.original_summary }}</p>
           <p>制作：{{ state.selected.studio }}<template v-if="state.selected.cast && !hasJapanese(state.selected.cast)"> ｜ 声优：{{ state.selected.cast }}</template></p>
-          <p>评分 {{ state.selected.score }} ｜ 点击 {{ state.selected.clicks }}</p>
+          <p>原站评分 {{ state.selected.score }} ｜ 本站评分 {{ siteScoreText(state.selected) }} ｜ 点击 {{ state.selected.clicks }}</p>
           <div class="play-box">
             <a v-if="state.selected.play_url" class="primary play-link" :href="cleanPlayUrl(state.selected)" target="_blank" rel="noopener noreferrer">去 {{ state.selected.play_source || '播放源' }} 播放</a>
             <div v-else>
@@ -261,20 +261,38 @@
           </div>
         </div>
       </section>
-      <div class="section-head">
-        <h2 data-en="Reviews">短评</h2>
-      </div>
-      <div v-if="!state.selected.comments?.length" class="panel empty-state">还没有短评，第一条等你写。</div>
-      <div v-else class="panel comment-bili-list">
-        <div v-for="c in state.selected.comments" :key="c.id || c.created_at" class="comment-bili">
-          <div class="comment-bili-avatar">{{ (c.user || 'U').slice(0,1).toUpperCase() }}</div>
-          <div class="comment-bili-body">
-            <div class="comment-bili-name">{{ c.user }}</div>
-            <div class="comment-bili-text">{{ c.comment }}</div>
-            <div class="comment-bili-footer">{{ formatDate(c.created_at) }}</div>
-          </div>
+      <div class="section-head review-switch-head">
+        <h2 :data-en="state.reviewTab === 'short' ? 'Short Reviews' : 'Long Reviews'">{{ state.reviewTab === 'short' ? '短评' : '长评' }}</h2>
+        <div class="review-tabs">
+          <button :class="{active: state.reviewTab === 'short'}" @click="state.reviewTab='short'">短评 {{ state.selected.short_comments?.length || 0 }}</button>
+          <button :class="{active: state.reviewTab === 'long'}" @click="state.reviewTab='long'">长评 {{ state.selected.long_reviews?.length || 0 }}</button>
         </div>
       </div>
+      <template v-if="state.reviewTab === 'short'">
+        <div v-if="!state.selected.short_comments?.length" class="panel empty-state">还没有短评，第一条等你写。</div>
+        <div v-else class="panel comment-bili-list">
+          <div v-for="c in state.selected.short_comments" :key="c.id || c.created_at" class="comment-bili">
+            <div class="comment-bili-avatar">{{ (c.user || 'U').slice(0,1).toUpperCase() }}</div>
+            <div class="comment-bili-body">
+              <div class="comment-bili-name">{{ c.user }}</div>
+              <div class="comment-bili-text">{{ c.comment }}</div>
+              <div class="comment-bili-footer">{{ formatDate(c.created_at) }}</div>
+            </div>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <div v-if="!state.selected.long_reviews?.length" class="panel empty-state">还没有长评，写下更完整的观后感吧。</div>
+        <div v-else class="long-review-grid">
+          <article v-for="c in state.selected.long_reviews" :key="c.id || c.created_at" class="panel long-review-card">
+            <div class="long-review-head">
+              <b>{{ c.user }}</b>
+              <span>{{ formatDate(c.created_at) }}</span>
+            </div>
+            <p>{{ c.comment }}</p>
+          </article>
+        </div>
+      </template>
       <div class="section-head">
         <h2 data-en="Similar">相似拓展</h2>
         <button @click="refreshSimilar" :disabled="state.similarRefreshing">{{ state.similarRefreshing ? '刷新中…' : '换一批' }}</button>
@@ -339,10 +357,11 @@
     <div v-if="state.modal === 'ratingEdit' && state.selected" class="modal-mask" @click.self="closeModal">
       <section class="panel modal-card auth-card">
         <button class="modal-close" @click="closeModal">×</button>
-        <h2>提交评分与评论</h2>
+        <h2>提交本站评分与评论</h2>
         <h3>{{ state.selected.title }}</h3>
         <input v-model.number="state.rating.score" type="number" min="1" max="10" placeholder="评分 1-10">
-        <textarea v-model="state.rating.comment" placeholder="发布短评，可多次评论"></textarea>
+        <textarea v-model="state.rating.comment" maxlength="500" placeholder="短评：一句话评价，适合快速吐槽或推荐"></textarea>
+        <textarea v-model="state.rating.long_comment" maxlength="2000" placeholder="长评：写下更完整的观后感、剧情分析或推荐理由"></textarea>
         <button class="primary" @click="submitRating">提交评分/评论</button>
       </section>
     </div>
@@ -374,14 +393,14 @@ async function request(path, options = {}) {
 const userMenuRef = ref(null)
 
 const state = reactive({
-  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', reviewTab: 'short', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
   tags: ['热血', '治愈', '搞笑', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '悬疑', '日常', '运动', '音乐', '美食', '国产', '少儿'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
-  rating: { score: 10, comment: '' }, watch: { state: '想看', progress: 0 },
+  rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [],
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
@@ -439,6 +458,7 @@ function playSearchSources(title) { const q = encodeURIComponent(title || ''); r
 function hasJapanese(text) { return /[\u3040-\u30ff]/.test(text || '') }
 function decodeHtmlText(text = '') { const el = document.createElement('textarea'); el.innerHTML = text; return el.value }
 function cleanPlayUrl(anime) { const playUrl = decodeHtmlText(anime.play_url || ''); if ((anime.play_source || '').includes('哔哩哔哩') || /bilibili\.com/i.test(playUrl)) return bilibiliSearchUrl(anime.title || ''); return playUrl }
+function siteScoreText(anime) { return anime?.site_rating_count ? `${anime.site_score}（${anime.site_rating_count}人）` : '暂无评分' }
 const fallbackCover = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="440" viewBox="0 0 320 440"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8edff"/><stop offset="1" stop-color="#f8fbff"/></linearGradient></defs><rect width="320" height="440" rx="28" fill="url(#g)"/><circle cx="160" cy="166" r="54" fill="#d7e1ff"/><path d="M118 274h84M96 314h128" stroke="#9cadde" stroke-width="18" stroke-linecap="round"/><text x="160" y="386" text-anchor="middle" font-size="26" font-weight="800" fill="#3157d5">暂无封面</text></svg>')}`
 function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).trim(); if (!value) return fallbackCover; return value }
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
@@ -462,11 +482,11 @@ function normalizedFilters() { const values = {}; Object.entries(state.filters).
 async function applyFilters() { await loadAnimes(1) }
 async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
 async function gotoPage(p) { if (p < 1 || p > state.animeTotalPages || p === state.animePage) return; await loadAnimes(p); document.querySelector('.discover-panel')?.scrollIntoView({behavior:'smooth', block:'start'}) }
-async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
+async function openDetail(id) { try { const cached = [...state.animes, ...state.recommendations, ...(state.watchlist || []).map(w => w.anime), ...state.similar].find(a => a && a.id === id); state.similar = []; state.similarLoading = true; state.reviewTab = 'short'; if (cached) { state.selected = cached; state.view = 'detail' } const detail = await request(`/animes/${id}`); state.selected = localizeAnime(detail); if (!cached) state.view = 'detail'; request(`/animes/${id}/similar`).then(rows => { state.similar = rows.map(localizeAnime) }).catch(() => {}).finally(() => { state.similarLoading = false }) } catch (e) { state.similarLoading = false; fail(e) } }
 async function refreshSimilar() { if (!state.selected || state.similarRefreshing) return; state.similarRefreshing = true; state.similarLoading = true; try { state.similar = (await request(`/animes/${state.selected.id}/similar?refresh=true`)).map(localizeAnime) } catch (e) { fail(e) } finally { state.similarRefreshing = false; state.similarLoading = false } }
 function openWatchEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'watchEdit' }
 function openRatingEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'ratingEdit' }
-async function submitRating() { try { await request(`/animes/${state.selected.id}/rating`, { method: 'POST', body: JSON.stringify(state.rating) }); closeModal(); flash('评分/评论成功'); await loadCommentRecords(); await loadRecommendations(); await openDetail(state.selected.id); state.rating.comment = '' } catch (e) { fail(e) } }
+async function submitRating() { try { await request(`/animes/${state.selected.id}/rating`, { method: 'POST', body: JSON.stringify(state.rating) }); closeModal(); flash('评分/评论成功'); await loadCommentRecords(); await loadRecommendations(); await openDetail(state.selected.id); state.rating.comment = ''; state.rating.long_comment = '' } catch (e) { fail(e) } }
 async function updateWatch() { try { await request(`/watchlist/${state.selected.id}`, { method: 'PUT', body: JSON.stringify(state.watch) }); closeModal(); flash('追番进度已更新'); await loadWatchlist(); await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }
 async function loadCommentRecords() { if (state.user) { const localRows = state.commentRecords.filter(x => String(x.id).startsWith('local-')); const serverRows = (await request('/me/comments')).map(x => ({ ...x, anime: localizeAnime(x.anime) })); state.commentRecords = [...localRows, ...serverRows] } }

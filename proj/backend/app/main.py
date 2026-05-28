@@ -162,10 +162,11 @@ class AnimeIn(BaseModel):
 class RatingIn(BaseModel):
     score: float = Field(ge=1, le=10)
     comment: str = ""
+    long_comment: str = ""
 
 
 class CommentIn(BaseModel):
-    comment: str = Field(min_length=1, max_length=500)
+    comment: str = Field(min_length=1, max_length=2000)
 
 
 class WatchIn(BaseModel):
@@ -318,6 +319,7 @@ def localize_tags(tags: list[str]) -> list[str]:
 
 HIDDEN_TAGS = {"B站番剧", "大会员", "会员", "付费", "独家", "限免", "免费", "抢先"}
 MAINSTREAM_INTEREST_TAGS = {"热血", "治愈", "搞笑", "恋爱", "校园", "奇幻", "科幻", "战斗", "冒险", "悬疑", "日常", "运动", "音乐", "美食", "国产", "少儿"}
+LONG_REVIEW_MIN_LENGTH = 120
 
 
 def valid_interests(values: list[str]) -> list[str]:
@@ -368,6 +370,10 @@ def user_payload(user: User):
         "role": user.role,
         "interests": interests,
     }
+
+
+def comment_payload(comment: AnimeComment):
+    return {"id": comment.id, "user": comment.user.nickname, "comment": comment.comment, "created_at": comment.created_at.isoformat()}
 
 
 def log_action(db: Session, request: Request, actor: str, action: str, user_id: Optional[int] = None, code: int = 200):
@@ -584,8 +590,15 @@ def anime_detail(anime_id: int, request: Request, db: Session = Depends(get_db))
     anime.clicks += 1
     db.commit()
     comments = db.query(AnimeComment).filter(AnimeComment.anime_id == anime_id).order_by(AnimeComment.created_at.desc()).limit(50).all()
+    ratings = db.query(func.avg(Rating.score), func.count(Rating.id)).filter(Rating.anime_id == anime_id).one()
+    short_comments = [comment_payload(c) for c in comments if len(c.comment.strip()) < LONG_REVIEW_MIN_LENGTH]
+    long_reviews = [comment_payload(c) for c in comments if len(c.comment.strip()) >= LONG_REVIEW_MIN_LENGTH]
     data = anime_payload(anime, include_summary=True, translate_text=False)
-    data["comments"] = [{"id": c.id, "user": c.user.nickname, "comment": c.comment, "created_at": c.created_at.isoformat()} for c in comments]
+    data["site_score"] = round(float(ratings[0]), 1) if ratings[0] is not None else 0
+    data["site_rating_count"] = int(ratings[1] or 0)
+    data["short_comments"] = short_comments
+    data["long_reviews"] = long_reviews
+    data["comments"] = short_comments
     return data
 
 
@@ -595,11 +608,14 @@ def rate_anime(anime_id: int, data: RatingIn, request: Request, user: User = Dep
         raise HTTPException(status_code=404, detail="动漫不存在")
     rating = db.query(Rating).filter(Rating.user_id == user.id, Rating.anime_id == anime_id).first()
     if rating:
-        pass
+        rating.score = data.score
+        rating.created_at = datetime.utcnow()
     else:
         db.add(Rating(user_id=user.id, anime_id=anime_id, score=data.score))
     if data.comment.strip():
-        db.add(AnimeComment(user_id=user.id, anime_id=anime_id, comment=data.comment.strip()))
+        db.add(AnimeComment(user_id=user.id, anime_id=anime_id, comment=data.comment.strip()[:500]))
+    if data.long_comment.strip():
+        db.add(AnimeComment(user_id=user.id, anime_id=anime_id, comment=data.long_comment.strip()[:2000]))
     db.flush()
     avg = db.query(func.avg(Rating.score)).filter(Rating.anime_id == anime_id).scalar()
     anime = db.get(Anime, anime_id)

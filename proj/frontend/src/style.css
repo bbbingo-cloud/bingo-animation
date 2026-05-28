@@ -867,6 +867,30 @@ main {
 .detail-actions button { padding: 11px 20px; border-radius: var(--r-md); }
 
 /* —— 短评（B站风格） —— */
+.review-switch-head {
+  align-items: center;
+}
+.review-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+.review-tabs button {
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.review-tabs button.active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
 .comment-bili-list { padding: 0; overflow: hidden; }
 .comment-bili {
   display: flex;
@@ -904,6 +928,34 @@ main {
   margin-top: 14px;
   font-size: var(--fs-xs);
   color: var(--muted-2);
+}
+.long-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.long-review-card {
+  padding: 20px;
+}
+.long-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.long-review-head b {
+  color: var(--accent);
+}
+.long-review-head span {
+  color: var(--muted-2);
+  font-size: var(--fs-xs);
+}
+.long-review-card p {
+  color: var(--ink-2);
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* 追番清单卡片进度条 */
