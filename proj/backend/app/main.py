@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from html import unescape
 from hashlib import pbkdf2_hmac
 from hmac import compare_digest
-from math import sqrt
+from math import log1p, sqrt
 from os import urandom
 from pathlib import Path
 from typing import Optional
@@ -675,6 +675,9 @@ def cf_scores(db: Session, user: User):
     return scores
 
 
+CLICK_WEIGHT = 0.35
+
+
 @app.get("/api/recommendations")
 def recommendations(refresh: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     setting = db.query(SystemSetting).first() or SystemSetting()
@@ -682,12 +685,16 @@ def recommendations(refresh: bool = False, user: User = Depends(current_user), d
     rated = {x.anime_id for x in db.query(Rating).filter(Rating.user_id == user.id).all()}
     interests = set(user.interests.split(",")) if user.interests else set()
     cf = cf_scores(db, user)
+    animes = db.query(Anime).all()
+    max_clicks = max((anime.clicks or 0 for anime in animes), default=0)
+    max_click_log = log1p(max_clicks) if max_clicks > 0 else 1
     ranked = []
-    for anime in db.query(Anime).all():
+    for anime in animes:
         if anime.id in watched or anime.id in rated:
             continue
         tag_score = len(interests & set(anime.tags.split(","))) / max(len(set(anime.tags.split(","))), 1)
-        final = setting.cf_weight * cf.get(anime.id, 0) + setting.tag_weight * tag_score + anime.score / 20 + anime.clicks / 1000
+        click_score = log1p(anime.clicks or 0) / max_click_log
+        final = setting.cf_weight * cf.get(anime.id, 0) + setting.tag_weight * tag_score + CLICK_WEIGHT * click_score + anime.score / 20
         ranked.append((final, anime))
     if refresh:
         top_pool = sorted(ranked, key=lambda x: x[0], reverse=True)[: max(setting.page_size * 5, setting.page_size)]
