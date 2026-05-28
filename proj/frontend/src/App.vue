@@ -272,7 +272,10 @@
         <div v-if="!state.selected.short_comments?.length" class="panel empty-state">还没有短评，第一条等你写。</div>
         <div v-else class="panel comment-bili-list">
           <div v-for="c in state.selected.short_comments" :key="c.id || c.created_at" class="comment-bili">
-            <div class="comment-bili-avatar">{{ (c.user || 'U').slice(0,1).toUpperCase() }}</div>
+            <div class="comment-bili-avatar">
+              <img v-if="c.avatar_url" :src="coverSrc(c.avatar_url)" :alt="c.user" @error="useFallbackCover">
+              <span v-else>{{ (c.user || 'U').slice(0,1).toUpperCase() }}</span>
+            </div>
             <div class="comment-bili-body">
               <div class="comment-bili-name">{{ c.user }}</div>
               <div class="comment-bili-text">{{ c.comment }}</div>
@@ -359,7 +362,7 @@
         <button class="modal-close" @click="closeModal">×</button>
         <h2>提交本站评分与评论</h2>
         <h3>{{ state.selected.title }}</h3>
-        <input v-model.number="state.rating.score" type="number" min="1" max="10" placeholder="评分 1-10">
+        <label class="rating-input-label"><span>评分</span><input v-model.number="state.rating.score" type="number" min="1" max="10" placeholder="1-10"></label>
         <div class="review-tabs modal-review-tabs">
           <button :class="{active: state.ratingTab === 'short'}" @click="state.ratingTab='short'">写短评</button>
           <button :class="{active: state.ratingTab === 'long'}" @click="state.ratingTab='long'">写长评</button>

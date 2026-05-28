@@ -373,7 +373,7 @@ def user_payload(user: User):
 
 
 def comment_payload(comment: AnimeComment):
-    return {"id": comment.id, "user": comment.user.nickname, "comment": comment.comment, "created_at": comment.created_at.isoformat()}
+    return {"id": comment.id, "user": comment.user.nickname, "avatar_url": comment.user.avatar_url or "", "comment": comment.comment, "created_at": comment.created_at.isoformat()}
 
 
 def log_action(db: Session, request: Request, actor: str, action: str, user_id: Optional[int] = None, code: int = 200):
@@ -634,7 +634,7 @@ def create_comment(anime_id: int, data: CommentIn, request: Request, user: User 
     db.commit()
     db.refresh(comment)
     log_action(db, request, user.username, f"评论动漫 {anime_id}", user.id)
-    return {"id": comment.id, "user": user.nickname, "comment": comment.comment, "created_at": comment.created_at.isoformat(), "anime": anime_payload(comment.anime)}
+    return {"id": comment.id, "user": user.nickname, "avatar_url": user.avatar_url or "", "comment": comment.comment, "created_at": comment.created_at.isoformat(), "anime": anime_payload(comment.anime)}
 
 
 @app.put("/api/watchlist/{anime_id}")
