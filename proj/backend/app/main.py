@@ -96,6 +96,18 @@ class AnimeComment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     user: Mapped[User] = relationship()
     anime: Mapped[Anime] = relationship()
+    replies: Mapped[list["CommentReply"]] = relationship(cascade="all, delete-orphan")
+
+
+class CommentReply(Base):
+    __tablename__ = "comment_replies"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    comment_id: Mapped[int] = mapped_column(ForeignKey("anime_comments.id"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    user: Mapped[User] = relationship()
+    comment: Mapped[AnimeComment] = relationship()
 
 
 class WatchItem(Base):
@@ -167,6 +179,10 @@ class RatingIn(BaseModel):
 
 class CommentIn(BaseModel):
     comment: str = Field(min_length=1, max_length=2000)
+
+
+class ReplyIn(BaseModel):
+    content: str = Field(min_length=1, max_length=500)
 
 
 class WatchIn(BaseModel):
@@ -373,7 +389,19 @@ def user_payload(user: User):
 
 
 def comment_payload(comment: AnimeComment):
-    return {"id": comment.id, "user": comment.user.nickname, "avatar_url": comment.user.avatar_url or "", "comment": comment.comment, "created_at": comment.created_at.isoformat()}
+    replies = sorted(comment.replies, key=lambda x: x.created_at)
+    return {
+        "id": comment.id,
+        "user": comment.user.nickname,
+        "avatar_url": comment.user.avatar_url or "",
+        "comment": comment.comment,
+        "created_at": comment.created_at.isoformat(),
+        "replies": [reply_payload(x) for x in replies],
+    }
+
+
+def reply_payload(reply: CommentReply):
+    return {"id": reply.id, "user": reply.user.nickname, "avatar_url": reply.user.avatar_url or "", "content": reply.content, "created_at": reply.created_at.isoformat()}
 
 
 def log_action(db: Session, request: Request, actor: str, action: str, user_id: Optional[int] = None, code: int = 200):
@@ -634,7 +662,20 @@ def create_comment(anime_id: int, data: CommentIn, request: Request, user: User 
     db.commit()
     db.refresh(comment)
     log_action(db, request, user.username, f"评论动漫 {anime_id}", user.id)
-    return {"id": comment.id, "user": user.nickname, "avatar_url": user.avatar_url or "", "comment": comment.comment, "created_at": comment.created_at.isoformat(), "anime": anime_payload(comment.anime)}
+    return comment_payload(comment) | {"anime": anime_payload(comment.anime)}
+
+
+@app.post("/api/comments/{comment_id}/replies")
+def create_reply(comment_id: int, data: ReplyIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    comment = db.get(AnimeComment, comment_id)
+    if not comment:
+        raise HTTPException(status_code=404, detail="评论不存在")
+    reply = CommentReply(comment_id=comment_id, user_id=user.id, content=data.content.strip()[:500])
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+    log_action(db, request, user.username, f"回复评论 {comment_id}", user.id)
+    return reply_payload(reply)
 
 
 @app.put("/api/watchlist/{anime_id}")
@@ -679,6 +720,7 @@ def delete_my_comment(comment_id: int, request: Request, user: User = Depends(cu
     if not comment or comment.user_id != user.id:
         raise HTTPException(status_code=404, detail="评论不存在")
     anime_id = comment.anime_id
+    db.query(CommentReply).filter(CommentReply.comment_id == comment_id).delete()
     db.delete(comment)
     db.commit()
     log_action(db, request, user.username, f"删除评论 {comment_id}", user.id)

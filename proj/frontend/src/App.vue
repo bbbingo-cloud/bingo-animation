@@ -280,6 +280,20 @@
               <div class="comment-bili-name">{{ c.user }}</div>
               <div class="comment-bili-text">{{ c.comment }}</div>
               <div class="comment-bili-footer">{{ formatDate(c.created_at) }}</div>
+              <div v-if="c.replies?.length" class="reply-list">
+                <div v-for="r in c.replies" :key="r.id || r.created_at" class="reply-item">
+                  <img v-if="r.avatar_url" :src="coverSrc(r.avatar_url)" :alt="r.user" @error="useFallbackCover">
+                  <span v-else class="reply-avatar">{{ (r.user || 'U').slice(0,1).toUpperCase() }}</span>
+                  <div><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
+                </div>
+              </div>
+              <div v-if="state.user" class="reply-box">
+                <div class="emoji-bar"><button v-for="e in emojis" :key="e" @click="addReplyEmoji(c.id, e)">{{ e }}</button></div>
+                <div class="reply-input-row">
+                  <input v-model="state.replyDrafts[c.id]" maxlength="500" placeholder="回复这条短评，也可以发个表情">
+                  <button @click="submitReply(c.id)">回复</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -293,6 +307,20 @@
               <span>{{ formatDate(c.created_at) }}</span>
             </div>
             <p>{{ c.comment }}</p>
+            <div v-if="c.replies?.length" class="reply-list">
+              <div v-for="r in c.replies" :key="r.id || r.created_at" class="reply-item">
+                <img v-if="r.avatar_url" :src="coverSrc(r.avatar_url)" :alt="r.user" @error="useFallbackCover">
+                <span v-else class="reply-avatar">{{ (r.user || 'U').slice(0,1).toUpperCase() }}</span>
+                <div><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
+              </div>
+            </div>
+            <div v-if="state.user" class="reply-box">
+              <div class="emoji-bar"><button v-for="e in emojis" :key="e" @click="addReplyEmoji(c.id, e)">{{ e }}</button></div>
+              <div class="reply-input-row">
+                <input v-model="state.replyDrafts[c.id]" maxlength="500" placeholder="回复这篇长评，也可以发个表情">
+                <button @click="submitReply(c.id)">回复</button>
+              </div>
+            </div>
           </article>
         </div>
       </template>
@@ -367,6 +395,7 @@
           <button :class="{active: state.ratingTab === 'short'}" @click="state.ratingTab='short'">写短评</button>
           <button :class="{active: state.ratingTab === 'long'}" @click="state.ratingTab='long'">写长评</button>
         </div>
+        <div class="emoji-bar modal-emoji-bar"><button v-for="e in emojis" :key="e" @click="addRatingEmoji(state.ratingTab === 'short' ? 'comment' : 'long_comment', e)">{{ e }}</button></div>
         <textarea v-if="state.ratingTab === 'short'" v-model="state.rating.comment" maxlength="500" placeholder="短评：一句话评价，适合快速吐槽或推荐"></textarea>
         <textarea v-else v-model="state.rating.long_comment" maxlength="2000" placeholder="长评：写下更完整的观后感、剧情分析或推荐理由"></textarea>
         <button class="primary" @click="submitRating">提交评分/评论</button>
@@ -406,7 +435,7 @@ const state = reactive({
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
   tags: ['热血', '治愈', '搞笑', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '悬疑', '日常', '运动', '音乐', '美食', '国产', '少儿'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
-  animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [],
+  animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {},
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [],
@@ -415,6 +444,7 @@ const state = reactive({
 })
 
 const isAdmin = computed(() => state.user?.role === 'admin')
+const emojis = ['😀', '😍', '😂', '🥰', '👍', '🔥', '😭', '🤔', '👏', '❤️']
 const validUserInterests = computed(() => (state.user?.interests || []).filter(t => state.tags.includes(t)))
 const paginationPages = computed(() => { const t = state.animeTotalPages, c = state.animePage; if (t <= 7) return Array.from({length: t}, (_, i) => i + 1); if (c <= 4) return [1, 2, 3, 4, 5, '...', t]; if (c >= t - 3) return [1, '...', t-4, t-3, t-2, t-1, t]; return [1, '...', c-1, c, c+1, '...', t] })
 
@@ -469,6 +499,8 @@ function siteScoreText(anime) { return anime?.site_rating_count ? `${anime.site_
 const fallbackCover = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="440" viewBox="0 0 320 440"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8edff"/><stop offset="1" stop-color="#f8fbff"/></linearGradient></defs><rect width="320" height="440" rx="28" fill="url(#g)"/><circle cx="160" cy="166" r="54" fill="#d7e1ff"/><path d="M118 274h84M96 314h128" stroke="#9cadde" stroke-width="18" stroke-linecap="round"/><text x="160" y="386" text-anchor="middle" font-size="26" font-weight="800" fill="#3157d5">暂无封面</text></svg>')}`
 function coverSrc(url = '') { const value = decodeHtmlText(String(url || '')).trim(); if (!value) return fallbackCover; return value }
 function useFallbackCover(event) { event.target.onerror = null; event.target.src = fallbackCover }
+function addRatingEmoji(field, emoji) { state.rating[field] = `${state.rating[field] || ''}${emoji}` }
+function addReplyEmoji(commentId, emoji) { state.replyDrafts[commentId] = `${state.replyDrafts[commentId] || ''}${emoji}` }
 async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || [] } catch { logout() } } }
 function formatDate(iso) { if (!iso) return ''; try { const s = String(iso).replace(' ', 'T'); const utc = new Date(/[Zz]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z'); const bj = new Date(utc.getTime() + 8 * 3600000); const pad = n => String(n).padStart(2, '0'); return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth()+1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}` } catch { return String(iso) } }
 function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter'; if (!state.watchlist.length) loadWatchlist(); if (!state.commentRecords.length) loadCommentRecords() }
@@ -494,6 +526,7 @@ async function refreshSimilar() { if (!state.selected || state.similarRefreshing
 function openWatchEdit() { if (!state.user) { openAuth('login'); return } state.modal = 'watchEdit' }
 function openRatingEdit() { if (!state.user) { openAuth('login'); return } state.ratingTab = 'short'; state.modal = 'ratingEdit' }
 async function submitRating() { try { await request(`/animes/${state.selected.id}/rating`, { method: 'POST', body: JSON.stringify(state.rating) }); closeModal(); flash('评分/评论成功'); await loadCommentRecords(); await loadRecommendations(); await openDetail(state.selected.id); state.rating.comment = ''; state.rating.long_comment = '' } catch (e) { fail(e) } }
+async function submitReply(commentId) { const content = (state.replyDrafts[commentId] || '').trim(); if (!content) return fail(new Error('请输入回复内容')); try { await request(`/comments/${commentId}/replies`, { method: 'POST', body: JSON.stringify({ content }) }); state.replyDrafts[commentId] = ''; flash('回复成功'); if (state.selected) await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function updateWatch() { try { await request(`/watchlist/${state.selected.id}`, { method: 'PUT', body: JSON.stringify(state.watch) }); closeModal(); flash('追番进度已更新'); await loadWatchlist(); await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }
 async function loadCommentRecords() { if (state.user) { const localRows = state.commentRecords.filter(x => String(x.id).startsWith('local-')); const serverRows = (await request('/me/comments')).map(x => ({ ...x, anime: localizeAnime(x.anime) })); state.commentRecords = [...localRows, ...serverRows] } }
