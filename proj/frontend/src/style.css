@@ -191,7 +191,7 @@ a { color: var(--ink); text-decoration: none; }
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(160px, 1fr) auto minmax(360px, 1fr);
   align-items: center;
   gap: var(--gap-5);
   padding: 14px clamp(18px, 3vw, 36px);
@@ -222,6 +222,7 @@ a { color: var(--ink); text-decoration: none; }
 .brand:hover { opacity: .82; }
 
 nav {
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -669,9 +670,15 @@ main {
 .pg-dots { color: var(--muted-2); padding: 0 4px; line-height: 34px; }
 
 /* —— 顶栏右侧账号区 —— */
-.topbar-right { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.topbar-right {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+}
 .topbar-search {
-  width: clamp(180px, 18vw, 280px);
+  width: clamp(170px, 17vw, 240px);
   height: 36px;
   display: inline-flex;
   align-items: center;
