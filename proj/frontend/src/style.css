@@ -914,15 +914,15 @@ main {
 .comment-bili-list { padding: 0; overflow: hidden; }
 .comment-bili {
   display: flex;
-  gap: 16px;
-  padding: 22px 0;
+  gap: 20px;
+  padding: 28px 26px;
   border-bottom: 1px solid var(--line);
 }
-.comment-bili:first-child { padding-top: 8px; }
-.comment-bili:last-child { border-bottom: none; padding-bottom: 8px; }
+.comment-bili:first-child { padding-top: 26px; }
+.comment-bili:last-child { border-bottom: none; padding-bottom: 26px; }
 .comment-bili-avatar {
   flex-shrink: 0;
-  width: 44px; height: 44px;
+  width: 48px; height: 48px;
   border-radius: 50%;
   overflow: hidden;
   background: var(--accent);
@@ -954,14 +954,29 @@ main {
   word-break: break-all;
 }
 .comment-bili-footer {
-  margin-top: 14px;
+  margin-top: 16px;
   font-size: var(--fs-xs);
   color: var(--muted-2);
 }
-.reply-list {
+.comment-reply-action {
   margin-top: 14px;
-  padding: 12px;
-  border-radius: var(--r-md);
+}
+.comment-reply-action button {
+  padding: 7px 13px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+.comment-reply-action button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.reply-list {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--r-lg);
   background: var(--surface-3);
   border: 1px solid var(--line);
   display: flex;
@@ -970,8 +985,9 @@ main {
 }
 .reply-item {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
+  position: relative;
 }
 .reply-item img,
 .reply-avatar {
@@ -1003,10 +1019,11 @@ main {
   color: var(--muted-2);
 }
 .reply-box {
-  margin-top: 12px;
+  margin-top: 16px;
+  padding-top: 4px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .emoji-bar {
   display: flex;
@@ -1027,14 +1044,27 @@ main {
 }
 .reply-input-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 .reply-input-row input {
   flex: 1;
 }
 .reply-input-row button {
-  padding: 8px 12px;
+  padding: 8px 14px;
   border-radius: var(--r-md);
+}
+.reply-delete {
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+.reply-delete:hover {
+  background: var(--surface);
+  color: var(--ink);
 }
 .modal-emoji-bar {
   width: 100%;
@@ -1045,7 +1075,7 @@ main {
   gap: 16px;
 }
 .long-review-card {
-  padding: 20px;
+  padding: 24px;
 }
 .long-review-head {
   display: flex;

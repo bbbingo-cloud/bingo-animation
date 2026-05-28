@@ -678,6 +678,17 @@ def create_reply(comment_id: int, data: ReplyIn, request: Request, user: User = 
     return reply_payload(reply)
 
 
+@app.delete("/api/comments/replies/{reply_id}")
+def delete_reply(reply_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reply = db.get(CommentReply, reply_id)
+    if not reply or (reply.user_id != user.id and user.role != "admin"):
+        raise HTTPException(status_code=404, detail="回复不存在")
+    db.delete(reply)
+    db.commit()
+    log_action(db, request, user.username, f"删除回复 {reply_id}", user.id)
+    return {"message": "删除成功"}
+
+
 @app.put("/api/watchlist/{anime_id}")
 def update_watch(anime_id: int, data: WatchIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     anime = db.get(Anime, anime_id)
