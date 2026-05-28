@@ -3,18 +3,17 @@
     <header class="topbar">
       <div class="brand" @click="state.view='home'">冰枸动漫网</div>
       <nav>
-        <button @click="state.view='home'"><span class="msi">explore</span>发现大厅</button>
-        <button v-if="state.user" @click="state.view='watch'; loadWatchlist()"><span class="msi">bookmark</span>追番清单</button>
-        <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()"><span class="msi">rate_review</span>评论记录</button>
-        <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()"><span class="msi">admin_panel_settings</span>管理控制台</button>
+        <button @click="state.view='home'">发现大厅</button>
+        <button v-if="state.user" @click="state.view='watch'; loadWatchlist()">追番清单</button>
+        <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()">评论记录</button>
+        <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()">管理控制台</button>
       </nav>
       <div class="topbar-right">
         <form class="topbar-search" @submit.prevent="submitTopSearch">
-          <span class="msi">search</span>
+          <span class="search-mark">⌕</span>
           <input v-model.trim="state.filters.q" placeholder="搜索动漫番剧">
         </form>
         <button class="theme-btn" @click="toggleTheme" :title="themeLabel">
-          <span class="msi theme-icon">{{ state.theme === 'dark' ? 'dark_mode' : state.theme === 'light' ? 'light_mode' : 'brightness_auto' }}</span>
           <span class="theme-txt">{{ themeLabel }}</span>
         </button>
         <div v-if="state.user" class="account user-menu" ref="userMenuRef" @touchstart.stop>
@@ -119,7 +118,7 @@
           <div class="section-head">
             <h2 data-en="Discover">综合发现大厅</h2>
             <button class="filter-toggle-btn" @click="state.filtersOpen = !state.filtersOpen" :class="{ active: state.filtersOpen }" @touchend.prevent="state.filtersOpen = !state.filtersOpen">
-              <span class="msi">tune</span><span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
+              <span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
             </button>
           </div>
           <form class="filters inline-filters" v-show="state.filtersOpen" @submit.prevent="applyFilters">
