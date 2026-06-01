@@ -355,6 +355,9 @@
             <div class="wcp-bar"><div class="wcp-fill" :style="{ width: w.anime.episodes ? Math.min(100, w.progress / w.anime.episodes * 100) + '%' : '0%' }"></div></div>
             <span class="wcp-label">{{ w.state }} · {{ w.progress }}/{{ w.anime.episodes }} 集</span>
           </div>
+          <div class="watch-card-actions">
+            <button class="ghost" @click.stop="deleteWatch(w.anime.id)">删除追番</button>
+          </div>
         </article>
       </div>
     </main>
@@ -546,6 +549,7 @@ async function submitRating() { try { await request(`/animes/${state.selected.id
 async function submitReply(commentId) { const content = (state.replyDrafts[commentId] || '').trim(); if (!content) return fail(new Error('请输入回复内容')); try { await request(`/comments/${commentId}/replies`, { method: 'POST', body: JSON.stringify({ content }) }); state.replyDrafts[commentId] = ''; state.openReplyBoxes[commentId] = true; flash('回复成功'); if (state.selected) await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function deleteReply(replyId) { try { await request(`/comments/replies/${replyId}`, { method: 'DELETE' }); flash('回复已删除'); if (state.selected) await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function updateWatch() { try { await request(`/watchlist/${state.selected.id}`, { method: 'PUT', body: JSON.stringify(state.watch) }); closeModal(); flash('追番进度已更新'); await loadWatchlist(); await openDetail(state.selected.id) } catch (e) { fail(e) } }
+async function deleteWatch(animeId) { if (!confirm('确定要删除这部追番记录吗？')) return; try { await request(`/watchlist/${animeId}`, { method: 'DELETE' }); state.watchlist = state.watchlist.filter(x => x.anime.id !== animeId); flash('追番已删除') } catch (e) { fail(e) } }
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }
 async function loadCommentRecords() { if (state.user) { const localRows = state.commentRecords.filter(x => String(x.id).startsWith('local-')); const serverRows = (await request('/me/comments')).map(x => ({ ...x, anime: localizeAnime(x.anime) })); state.commentRecords = [...localRows, ...serverRows] } }
 async function deleteComment(id) { try { if (!String(id).startsWith('local-')) await request(`/me/comments/${id}`, { method: 'DELETE' }); state.commentRecords = state.commentRecords.filter(x => x.id !== id); if (state.selected) await openDetail(state.selected.id); flash('评论已删除') } catch (e) { fail(e) } }

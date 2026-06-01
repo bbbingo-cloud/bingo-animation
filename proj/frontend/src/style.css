@@ -1135,7 +1135,14 @@ main {
 }
 
 /* 追番清单卡片进度条 */
-.watch-card-progress { display: flex; flex-direction: column; gap: 5px; margin: 4px 14px 14px; }
+.watch-card-progress { display: flex; flex-direction: column; gap: 5px; margin: 4px 14px 8px; }
+.watch-card-actions { display: flex; justify-content: center; margin: 0 14px 10px; }
+.watch-card-actions button {
+  padding: 5px 10px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.watch-card-actions button:hover { color: var(--danger); border-color: var(--line-2); }
 .wcp-bar {
   width: 100%; height: 5px;
   border-radius: var(--r-pill);

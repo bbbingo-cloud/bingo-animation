@@ -719,6 +719,18 @@ def watchlist(user: User = Depends(current_user), db: Session = Depends(get_db))
     return [{"id": x.id, "state": x.state, "progress": x.progress, "anime": anime_payload(x.anime)} for x in rows]
 
 
+@app.delete("/api/watchlist/{anime_id}")
+def delete_watch(anime_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    item = db.query(WatchItem).filter(WatchItem.user_id == user.id, WatchItem.anime_id == anime_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="追番记录不存在")
+    title = item.anime.title if item.anime else ""
+    db.delete(item)
+    db.commit()
+    log_action(db, request, user.username, f"删除追番 {title}", user.id)
+    return {"message": "追番已删除"}
+
+
 @app.get("/api/me/ratings")
 def my_ratings(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.query(Rating).filter(Rating.user_id == user.id).order_by(Rating.created_at.desc()).all()
