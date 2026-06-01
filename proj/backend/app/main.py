@@ -599,8 +599,6 @@ def update_interests(data: InterestsIn, request: Request, user: User = Depends(c
 @app.get("/api/animes")
 def list_animes(q: str = "", tag: str = "", year: Optional[int] = None, min_score: float = 0, status_text: str = "", limit: int = 9, offset: int = 0, refresh: bool = False, db: Session = Depends(get_db)):
     query = db.query(Anime)
-    if q:
-        query = query.filter(Anime.title.contains(q))
     if tag:
         query = query.filter(Anime.tags.contains(tag))
     if year:
@@ -609,10 +607,15 @@ def list_animes(q: str = "", tag: str = "", year: Optional[int] = None, min_scor
         query = query.filter(Anime.score >= min_score)
     if status_text:
         query = query.filter(Anime.status == status_text)
-    total = query.count()
+    items_all = query.order_by(func.random() if refresh else Anime.score.desc()).all()
+    if q:
+        q_norm = q.strip().lower().replace(" ", "")
+        if q_norm:
+            items_all = [x for x in items_all if q_norm in x.title.lower().replace(" ", "")]
+    total = len(items_all)
     limit = max(1, min(limit, 500))
     offset = max(0, offset)
-    items = query.order_by(func.random() if refresh else Anime.score.desc()).offset(offset).limit(limit).all()
+    items = items_all[offset:offset + limit]
     return {"items": [anime_payload(x, translate_text=False) for x in items], "total": total}
 
 

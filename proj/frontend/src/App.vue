@@ -356,7 +356,7 @@
             <span class="wcp-label">{{ w.state }} · {{ w.progress }}/{{ w.anime.episodes }} 集</span>
           </div>
           <div class="watch-card-actions">
-            <button class="ghost" @click.stop="deleteWatch(w.anime.id)">删除追番</button>
+            <button class="ghost strong" @click.stop="deleteWatch(w.anime.id)">删除追番</button>
           </div>
         </article>
       </div>
@@ -536,7 +536,17 @@ async function uploadAvatar(event) { const file = event.target.files?.[0]; if (!
 async function changePassword() { try { await request('/me/password', { method: 'PUT', body: JSON.stringify(state.password) }); flash('密码已修改，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function resetPassword() { if (!state.forgotPw.username1) { fail(new Error('请输入账号')); return } if (state.forgotPw.username1 !== state.forgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.forgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.forgotPw.username1, new_password: state.forgotPw.new_password }) }); flash('密码已重置，即将退出登录'); setTimeout(() => logout(), 1500) } catch (e) { fail(e) } }
 async function saveInterests() { try { const data = await request('/me/interests', { method: 'PUT', body: JSON.stringify({ interests: state.register.interests.filter(t => state.tags.includes(t)) }) }); state.user.interests = data.interests.filter(t => state.tags.includes(t)); state.register.interests = state.user.interests; flash('兴趣已保存'); await loadRecommendations() } catch (e) { fail(e) } }
-function normalizedFilters() { const values = {}; Object.entries(state.filters).forEach(([k, v]) => { const value = String(v ?? '').trim(); if (value) values[k] = value }); return values }
+function normalizedFilters() {
+  const values = {}
+  Object.entries(state.filters).forEach(([k, v]) => {
+    let value = String(v ?? '').trim()
+    if (k === 'q' && value) {
+      value = value.replace(/\s+/g, ' ').trim() // collapse spaces
+    }
+    if (value) values[k] = value
+  })
+  return values
+}
 async function applyFilters() { await loadAnimes(1) }
 async function submitTopSearch() { state.view = 'home'; await applyFilters() }
 async function loadAnimes(page, refresh = false) { if (state.searching) return; if (typeof page === 'number') state.animePage = page; state.searching = true; try { const p = new URLSearchParams(); Object.entries(normalizedFilters()).forEach(([k, v]) => p.append(k, v)); p.append('limit', '9'); p.append('offset', String((state.animePage - 1) * 9)); if (refresh) p.append('refresh', 'true'); const res = await request(`/animes?${p.toString()}`, { timeout: 8000 }); state.animes = res.items.map(localizeAnime); state.animeTotalPages = Math.max(1, Math.ceil(res.total / 9)) } finally { state.searching = false } }
