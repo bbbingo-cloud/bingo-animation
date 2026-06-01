@@ -596,6 +596,25 @@ def update_interests(data: InterestsIn, request: Request, user: User = Depends(c
     return {"interests": interests}
 
 
+def _fuzzy_match(query: str, title: str) -> bool:
+    q = query.strip().lower().replace(" ", "")
+    t = title.lower().replace(" ", "")
+    if not q:
+        return True
+    if q in t or t in q:
+        return True
+    # 字符重叠率（用于容错错别字）
+    q_chars = set(q)
+    t_chars = set(t)
+    if not q_chars:
+        return True
+    overlap = len(q_chars & t_chars) / len(q_chars)
+    # 如果字符重叠率 >= 0.6 且 query 长度 >= 3，认为是近似匹配
+    if len(q) >= 3 and overlap >= 0.6:
+        return True
+    return False
+
+
 @app.get("/api/animes")
 def list_animes(q: str = "", tag: str = "", year: Optional[int] = None, min_score: float = 0, status_text: str = "", limit: int = 9, offset: int = 0, refresh: bool = False, db: Session = Depends(get_db)):
     query = db.query(Anime)
@@ -611,7 +630,7 @@ def list_animes(q: str = "", tag: str = "", year: Optional[int] = None, min_scor
     if q:
         q_norm = q.strip().lower().replace(" ", "")
         if q_norm:
-            items_all = [x for x in items_all if q_norm in x.title.lower().replace(" ", "")]
+            items_all = [x for x in items_all if _fuzzy_match(q_norm, x.title)]
     total = len(items_all)
     limit = max(1, min(limit, 500))
     offset = max(0, offset)
