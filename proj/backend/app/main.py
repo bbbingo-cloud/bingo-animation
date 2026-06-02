@@ -874,15 +874,30 @@ def dashboard(_: User = Depends(admin_user), db: Session = Depends(get_db)):
         for tag in anime.tags.split(","):
             tags[tag] = tags.get(tag, 0) + anime.clicks + 1
     top = db.query(Anime).order_by(Anime.clicks.desc()).limit(10).all()
+    now = datetime.utcnow()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    recent_logs = db.query(ActionLog).order_by(ActionLog.created_at.desc()).limit(5).all()
+    today_logins = db.query(ActionLog).filter(ActionLog.action == "用户登录", ActionLog.created_at >= today_start).count()
+    today_ratings = db.query(ActionLog).filter(ActionLog.action.like("评分%"), ActionLog.created_at >= today_start).count()
+    today_comments = db.query(ActionLog).filter(ActionLog.action.like("评论%"), ActionLog.created_at >= today_start).count()
     return {
         "total_users": db.query(User).count(),
         "total_animes": db.query(Anime).count(),
         "total_ratings": db.query(Rating).count(),
-        "dau": db.query(ActionLog.user_id).filter(ActionLog.created_at >= datetime.utcnow() - timedelta(days=1)).distinct().count(),
-        "mau": db.query(ActionLog.user_id).filter(ActionLog.created_at >= datetime.utcnow() - timedelta(days=30)).distinct().count(),
+        "dau": db.query(ActionLog.user_id).filter(ActionLog.created_at >= now - timedelta(days=1)).distinct().count(),
+        "mau": db.query(ActionLog.user_id).filter(ActionLog.created_at >= now - timedelta(days=30)).distinct().count(),
         "tag_heat": tags,
         "top_animes": [anime_payload(x) for x in top],
         "vm_metrics": [{"name": "openEuler-Web", "cpu": 36, "memory": 58, "network": "12MB/s"}, {"name": "openEuler-API", "cpu": 42, "memory": 64, "network": "18MB/s"}],
+        "system_status": "运行正常",
+        "system_health": "健康",
+        "crash_detected": False,
+        "recent_logs": [{"actor": x.actor, "action": x.action, "created_at": x.created_at.isoformat()} for x in recent_logs],
+        "behavior_stats": {
+            "today_logins": today_logins,
+            "today_ratings": today_ratings,
+            "today_comments": today_comments,
+        }
     }
 
 

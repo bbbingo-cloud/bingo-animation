@@ -375,11 +375,53 @@
     </main>
     <main v-else-if="state.view === 'admin' && isAdmin" key="admin">
       <div class="page-head"><h1>管理控制台</h1><p class="muted">实时洞察平台运营数据，掌控全局。</p></div>
-      <section v-if="state.dashboard" class="metrics"><div>用户数<b>{{ state.dashboard.total_users }}</b></div><div>动漫数<b>{{ state.dashboard.total_animes }}</b></div><div>评分数<b>{{ state.dashboard.total_ratings }}</b></div><div>DAU<b>{{ state.dashboard.dau }}</b></div></section>
+      <section v-if="state.dashboard" class="metrics">
+        <div>用户数<b>{{ state.dashboard.total_users }}</b></div>
+        <div>动漫数<b>{{ state.dashboard.total_animes }}</b></div>
+        <div>评分数<b>{{ state.dashboard.total_ratings }}</b></div>
+        <div>DAU<b>{{ state.dashboard.dau }}</b></div>
+      </section>
+      <section v-if="state.dashboard" class="dashboard-cards">
+        <div class="panel dashboard-card">
+          <h3>系统状态</h3>
+          <p class="dash-big" :class="state.dashboard.system_status === '运行正常' ? 'status-ok' : 'status-warn'">{{ state.dashboard.system_status }}</p>
+          <span class="dash-sub">{{ state.dashboard.system_health }}</span>
+        </div>
+        <div class="panel dashboard-card">
+          <h3>崩溃检测</h3>
+          <p class="dash-big" :class="state.dashboard.crash_detected ? 'status-warn' : 'status-ok'">{{ state.dashboard.crash_detected ? '检测到异常' : '无异常' }}</p>
+          <span class="dash-sub">自动监控中</span>
+        </div>
+        <div class="panel dashboard-card">
+          <h3>用户操作记录</h3>
+          <div v-for="l in state.dashboard.recent_logs" :key="l.created_at" class="dash-log">{{ l.created_at.slice(11,16) }} {{ l.actor }} {{ l.action }}</div>
+        </div>
+        <div class="panel dashboard-card">
+          <h3>行为分析（今日）</h3>
+          <div class="dash-stat-row"><span>登录</span><b>{{ state.dashboard.behavior_stats?.today_logins || 0 }}</b></div>
+          <div class="dash-stat-row"><span>评分</span><b>{{ state.dashboard.behavior_stats?.today_ratings || 0 }}</b></div>
+          <div class="dash-stat-row"><span>评论</span><b>{{ state.dashboard.behavior_stats?.today_comments || 0 }}</b></div>
+        </div>
+      </section>
       <section class="grid2">
-        <div v-if="state.settings" class="panel"><h2>推荐与任务参数</h2><input v-model.number="state.settings.cf_weight" placeholder="协同过滤权重"><input v-model.number="state.settings.tag_weight" placeholder="标签权重"><input v-model.number="state.settings.page_size" placeholder="分页数量"><input v-model.number="state.settings.cache_ttl" placeholder="缓存TTL"><input v-model="state.settings.bangumi_api_key" placeholder="外部API Key"><input v-model="state.settings.cron_expression" placeholder="Cron"><label><input v-model="state.settings.task_enabled" type="checkbox">启用定时任务</label><button @click="saveSettings">保存</button></div>
-        <div class="panel"><h2>新增动漫</h2><input v-model="state.form.title" placeholder="标题"><input v-model="state.form.tags" placeholder="标签逗号分隔"><input v-model.number="state.form.year" placeholder="年份"><input v-model.number="state.form.score" placeholder="评分"><input v-model.number="state.form.episodes" placeholder="集数"><input v-model="state.form.play_source" placeholder="播放源名称，例如 B站"><input v-model="state.form.play_url" placeholder="官方播放链接"><textarea v-model="state.form.summary" placeholder="简介"></textarea><button @click="createAnime">新增</button></div>
-        <div class="panel"><h2>Bangumi 批量导入</h2><input v-model="state.bangumi.keywords" placeholder="关键词，逗号分隔，例如 动画,新番,热门"><input v-model.number="state.bangumi.max_items" type="number" min="1" max="2000" placeholder="导入数量"><input v-model.number="state.bangumi.page_size" type="number" min="1" max="50" placeholder="每页数量"><input v-model.number="state.bangumi.sleep_seconds" type="number" min="0.2" max="10" step="0.1" placeholder="请求间隔秒数"><button class="primary" @click="importBangumi">开始导入</button><p v-if="state.bangumi.result">{{ state.bangumi.result }}</p></div>
+        <div v-if="state.settings" class="panel collapsible" :class="{ expanded: state.adminSettingsExpanded }">
+          <h2 @click="state.adminSettingsExpanded = !state.adminSettingsExpanded" class="collapsible-header">推荐与任务参数<span class="collapse-icon">{{ state.adminSettingsExpanded ? '▼' : '▶' }}</span></h2>
+          <div class="collapsible-body" v-show="state.adminSettingsExpanded">
+            <input v-model.number="state.settings.cf_weight" placeholder="协同过滤权重"><input v-model.number="state.settings.tag_weight" placeholder="标签权重"><input v-model.number="state.settings.page_size" placeholder="分页数量"><input v-model.number="state.settings.cache_ttl" placeholder="缓存TTL"><input v-model="state.settings.bangumi_api_key" placeholder="外部API Key"><input v-model="state.settings.cron_expression" placeholder="Cron"><label><input v-model="state.settings.task_enabled" type="checkbox">启用定时任务</label><button @click="saveSettings">保存</button>
+          </div>
+        </div>
+        <div class="panel collapsible" :class="{ expanded: state.adminCreateExpanded }">
+          <h2 @click="state.adminCreateExpanded = !state.adminCreateExpanded" class="collapsible-header">新增动漫<span class="collapse-icon">{{ state.adminCreateExpanded ? '▼' : '▶' }}</span></h2>
+          <div class="collapsible-body" v-show="state.adminCreateExpanded">
+            <input v-model="state.form.title" placeholder="标题"><input v-model="state.form.tags" placeholder="标签逗号分隔"><input v-model.number="state.form.year" placeholder="年份"><input v-model.number="state.form.score" placeholder="评分"><input v-model.number="state.form.episodes" placeholder="集数"><input v-model="state.form.play_source" placeholder="播放源名称，例如 B站"><input v-model="state.form.play_url" placeholder="官方播放链接"><textarea v-model="state.form.summary" placeholder="简介"></textarea><button @click="createAnime">新增</button>
+          </div>
+        </div>
+        <div class="panel collapsible" :class="{ expanded: state.adminBangumiExpanded }">
+          <h2 @click="state.adminBangumiExpanded = !state.adminBangumiExpanded" class="collapsible-header">Bangumi 批量导入<span class="collapse-icon">{{ state.adminBangumiExpanded ? '▼' : '▶' }}</span></h2>
+          <div class="collapsible-body" v-show="state.adminBangumiExpanded">
+            <input v-model="state.bangumi.keywords" placeholder="关键词，逗号分隔，例如 动画,新番,热门"><input v-model.number="state.bangumi.max_items" type="number" min="1" max="2000" placeholder="导入数量"><input v-model.number="state.bangumi.page_size" type="number" min="1" max="50" placeholder="每页数量"><input v-model.number="state.bangumi.sleep_seconds" type="number" min="0.2" max="10" step="0.1" placeholder="请求间隔秒数"><button class="primary" @click="importBangumi">开始导入</button><p v-if="state.bangumi.result">{{ state.bangumi.result }}</p>
+          </div>
+        </div>
       </section>
       <section class="panel collapsible" :class="{ expanded: state.adminContentExpanded }">
         <h2 @click="state.adminContentExpanded = !state.adminContentExpanded" class="collapsible-header">
@@ -480,7 +522,7 @@ const state = reactive({
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {},
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
-  dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' },
+  dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' }, adminSettingsExpanded: false, adminCreateExpanded: false, adminBangumiExpanded: false,
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
 })

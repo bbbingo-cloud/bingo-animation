@@ -413,6 +413,57 @@ main {
 /* —— 用户管理状态标签 —— */
 .status-active { color: var(--success); font-weight: 600; }
 .status-inactive { color: var(--danger); font-weight: 600; }
+.status-ok { color: var(--success); }
+.status-warn { color: var(--danger); }
+
+/* —— 数据大屏卡片 —— */
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 0 0 22px;
+}
+.dashboard-card {
+  padding: 20px 22px;
+  margin: 0;
+}
+.dashboard-card h3 {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  margin: 0 0 12px;
+  font-weight: 500;
+}
+.dash-big {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 4px;
+  line-height: 1.2;
+}
+.dash-sub {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.dash-log {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-log:last-child { border-bottom: none; }
+.dash-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--line);
+}
+.dash-stat-row:last-child { border-bottom: none; }
+.dash-stat-row span { color: var(--muted); }
+.dash-stat-row b { font-size: 18px; }
 
 /* —— 可折叠面板 —— */
 .panel.collapsible { padding: 0; }
@@ -1606,7 +1657,16 @@ table td button {
   .metrics > div { padding: 16px 18px; }
   .metrics > div b { font-size: 24px; }
 
+  /* 数据大屏卡片 */
+  .dashboard-cards { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  .dashboard-card { padding: 16px 18px; }
+  .dash-big { font-size: 18px; }
+  .dash-stat-row b { font-size: 16px; }
+
   .grid2 { grid-template-columns: 1fr; }
+
+  /* 底部导航栏文字防截断 */
+  nav button { padding: 10px 6px; font-size: 12px; gap: 2px; }
 
   /* 触控热区下限 44px */
   button, .play-sources a, nav button, .pg-btn { min-height: 38px; }
