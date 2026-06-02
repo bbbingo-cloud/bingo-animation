@@ -2092,6 +2092,32 @@ main {
   .notif-dropdown { right: 0; width: 92vw; left: 4vw; }
 }
 
+/* —— 吉祥物装饰 —— */
+.mascot { position: fixed; z-index: 30; pointer-events: none; display: none; }
+.mascot img {
+  width: 170px; height: auto;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  opacity: .92;
+  transition: transform .4s var(--ease-out), opacity .3s;
+  object-fit: cover;
+}
+.mascot-left-bottom { left: 14px; bottom: 14px; }
+.mascot-right-bottom { right: 14px; bottom: 14px; }
+.mascot-left-top { left: 14px; top: 70px; }
+.mascot-left-bottom img { transform-origin: left bottom; }
+.mascot-right-bottom img { transform-origin: right bottom; }
+.mascot-left-top img { transform-origin: left top; }
+.mascot:hover img { transform: scale(1.06); opacity: 1; }
+
+@media (min-width: 1280px) {
+  .mascot { display: block; }
+  .mascot img { width: 190px; }
+}
+@media (min-width: 1600px) {
+  .mascot img { width: 220px; }
+}
+
 
 
 
