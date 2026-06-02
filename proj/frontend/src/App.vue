@@ -385,16 +385,29 @@
             </button>
           </div>
         </div>
-        <div v-else class="blindbox-result-page">
-          <article class="card blindbox-result-card" @click="openDetail(state.blindboxResult.id)">
-            <img :src="coverSrc(state.blindboxResult.cover_url)" :alt="state.blindboxResult.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
-            <h3>{{ state.blindboxResult.title }}</h3>
-            <p>{{ state.blindboxResult.tags.join(' / ') }}</p>
-            <b>评分 {{ state.blindboxResult.score }}</b>
-          </article>
-          <div class="blindbox-actions-page">
-            <button class="primary" @click="openDetail(state.blindboxResult.id)">查看详情</button>
-            <button @click="state.blindboxResult = null">再抽一次</button>
+        <div v-else class="panel blindbox-result-detail">
+          <div class="blindbox-detail-head">
+            <img :src="coverSrc(state.blindboxResult.cover_url)" :alt="state.blindboxResult.title" @error="useFallbackCover" referrerpolicy="no-referrer">
+            <div class="blindbox-detail-info">
+              <h2>{{ state.blindboxResult.title }}</h2>
+              <p v-if="state.blindboxResult.original_title" class="original-title">原名：{{ state.blindboxResult.original_title }}</p>
+              <p>{{ state.blindboxResult.summary }}</p>
+              <p>制作：{{ state.blindboxResult.studio }}<template v-if="state.blindboxResult.cast && !hasJapanese(state.blindboxResult.cast)"> ｜ 声优：{{ state.blindboxResult.cast }}</template></p>
+              <p>原站评分 {{ state.blindboxResult.score }} ｜ 本站评分 {{ siteScoreText(state.blindboxResult) }} ｜ 点击 {{ state.blindboxResult.clicks }}</p>
+              <div class="play-box">
+                <a v-if="state.blindboxResult.play_url" class="primary play-link" :href="cleanPlayUrl(state.blindboxResult)" target="_blank" rel="noopener noreferrer">去 {{ state.blindboxResult.play_source || '播放源' }} 播放</a>
+                <div v-else>
+                  <b>播放源搜索</b>
+                  <div class="play-sources">
+                    <a v-for="s in searchSources(state.blindboxResult.title)" :key="s.name" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.name }}</a>
+                  </div>
+                </div>
+              </div>
+              <div class="blindbox-detail-actions">
+                <button class="primary" @click="openDetail(state.blindboxResult.id)">查看详情</button>
+                <button @click="drawBlindbox">再抽一次</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

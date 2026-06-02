@@ -610,7 +610,7 @@ main {
 
 /* 盲盒独立页面 */
 .blindbox-page {
-  max-width: 420px;
+  max-width: 860px;
   margin: 0 auto;
 }
 .blindbox-card { padding: 40px 32px; }
@@ -632,24 +632,31 @@ main {
   font-weight: 700;
   border-radius: var(--r-pill);
 }
-.blindbox-result-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
+.blindbox-result-detail {
+  padding: 28px;
 }
-.blindbox-result-card {
-  max-width: 280px;
-  cursor: pointer;
-  transition: transform .2s ease;
+.blindbox-detail-head {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 28px;
+  align-items: start;
 }
-.blindbox-result-card:hover { transform: translateY(-4px); }
-.blindbox-actions-page {
+.blindbox-detail-head > img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-3);
+}
+.blindbox-detail-info { display: flex; flex-direction: column; gap: 12px; }
+.blindbox-detail-info h2 { margin: 0; font-size: var(--fs-2xl); }
+.blindbox-detail-info p { margin: 0; color: var(--ink-2); line-height: 1.7; }
+.blindbox-detail-actions {
   display: flex;
   gap: 12px;
-  justify-content: center;
+  margin-top: 8px;
 }
-.blindbox-actions-page button { padding: 12px 24px; font-size: var(--fs-sm); }
+.blindbox-detail-actions button { padding: 12px 24px; font-size: var(--fs-sm); }
 
 .home-panel { margin: 0; }
 .home-panel:not(.discover-panel) { padding: 22px; }
@@ -1765,6 +1772,11 @@ table td button {
     padding: 10px 14px;
     font-size: var(--fs-xs);
   }
+
+  /* 盲盒详情页移动端 */
+  .blindbox-detail-head { grid-template-columns: 1fr; }
+  .blindbox-detail-head > img { aspect-ratio: 16 / 10; max-height: 280px; }
+  .blindbox-detail-info h2 { font-size: var(--fs-xl); }
 
   /* 触控热区下限 44px */
   button, .play-sources a, nav button, .pg-btn { min-height: 38px; }

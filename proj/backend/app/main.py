@@ -690,11 +690,10 @@ def rate_anime(anime_id: int, data: RatingIn, request: Request, user: User = Dep
         db.add(AnimeComment(user_id=user.id, anime_id=anime_id, comment=data.long_comment.strip()[:2000]))
     db.flush()
     avg = db.query(func.avg(Rating.score)).filter(Rating.anime_id == anime_id).scalar()
-    anime = db.get(Anime, anime_id)
-    anime.score = round(float(avg or anime.score), 1)
+    rating_count = db.query(Rating).filter(Rating.anime_id == anime_id).count()
     db.commit()
     log_action(db, request, user.username, f"评分动漫 {anime_id}", user.id)
-    return {"message": "评分成功", "score": anime.score}
+    return {"message": "评分成功", "site_score": round(float(avg or 0), 1), "site_rating_count": rating_count}
 
 
 @app.post("/api/animes/{anime_id}/comments")
@@ -1062,7 +1061,11 @@ def blindbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not candidates:
         raise HTTPException(status_code=404, detail="没有可推荐的番剧了，你已经全部看过啦")
     pick = random.choice(candidates)
-    return anime_payload(pick)
+    ratings = db.query(func.avg(Rating.score), func.count(Rating.id)).filter(Rating.anime_id == pick.id).one()
+    result = anime_payload(pick, include_summary=True, translate_text=False)
+    result["site_score"] = round(float(ratings[0]), 1) if ratings[0] is not None else 0
+    result["site_rating_count"] = int(ratings[1] or 0)
+    return result
 
 
 if FRONTEND_DIST.exists():
