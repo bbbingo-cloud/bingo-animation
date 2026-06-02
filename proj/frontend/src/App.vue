@@ -125,7 +125,7 @@
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
         <section v-if="state.user" class="panel home-panel">
           <div class="section-head">
-            <h2 data-en="For You">猜你喜欢</h2>
+            <h2 data-en="For You">猜你喜欢<img class="mascot-title" src="/images/mascots/chino.png" alt=""></h2>
             <button @click="refreshRecommendations" :disabled="state.recommendationRefreshing">{{ state.recommendationRefreshing ? '刷新中…' : '换一批' }}</button>
           </div>
           <div class="cards compact-cards">
@@ -140,7 +140,7 @@
 
         <section class="panel home-panel discover-panel">
           <div class="section-head">
-            <h2 data-en="Discover">综合发现大厅</h2>
+            <h2 data-en="Discover">综合发现大厅<img class="mascot-title" src="/images/mascots/chino.png" alt=""></h2>
             <button class="filter-toggle-btn" @click="state.filtersOpen = !state.filtersOpen" :class="{ active: state.filtersOpen }" @touchend.prevent="state.filtersOpen = !state.filtersOpen">
               <span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
             </button>
@@ -288,7 +288,7 @@
         </div>
       </section>
       <div class="section-head review-switch-head">
-        <h2 :data-en="state.reviewTab === 'short' ? 'Short Reviews' : 'Long Reviews'">{{ state.reviewTab === 'short' ? '短评' : '长评' }}</h2>
+        <h2 :data-en="state.reviewTab === 'short' ? 'Short Reviews' : 'Long Reviews'">{{ state.reviewTab === 'short' ? '短评' : '长评' }}<img class="mascot-title" src="/images/mascots/chino.png" alt=""></h2>
         <div class="review-tabs">
           <button :class="{active: state.reviewTab === 'short'}" @click="state.reviewTab='short'">短评 {{ state.selected.short_comments?.length || 0 }}</button>
           <button :class="{active: state.reviewTab === 'long'}" @click="state.reviewTab='long'">长评 {{ state.selected.long_reviews?.length || 0 }}</button>
@@ -379,7 +379,7 @@
         </div>
       </template>
       <div class="section-head">
-        <h2 data-en="Similar">相似拓展</h2>
+        <h2 data-en="Similar">相似拓展<img class="mascot-title" src="/images/mascots/chino.png" alt=""></h2>
         <button @click="refreshSimilar" :disabled="state.similarRefreshing">{{ state.similarRefreshing ? '刷新中…' : '换一批' }}</button>
       </div>
       <p v-if="state.similarLoading" class="muted">相似推荐正在加载…</p>
