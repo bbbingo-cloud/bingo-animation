@@ -554,17 +554,6 @@
     </div>
 
   </div>
-
-  <!-- 吉祥物装饰 -->
-  <div class="mascot mascot-left-bottom" aria-hidden="true">
-    <img src="/images/chino1.jpg" alt="香风智乃" loading="lazy">
-  </div>
-  <div class="mascot mascot-right-bottom" aria-hidden="true">
-    <img src="/images/rem.jpg" alt="雷姆" loading="lazy">
-  </div>
-  <div class="mascot mascot-left-top" aria-hidden="true">
-    <img src="/images/platelet.jpg" alt="血小板" loading="lazy">
-  </div>
 </template>
 
 <script setup>
