@@ -99,29 +99,6 @@
     <Transition name="view-fade" mode="out-in">
     <main v-if="state.view === 'home'" key="home">
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
-        <section v-if="state.user" class="panel home-panel blindbox-panel">
-          <div class="section-head">
-            <h2>🎁 番剧盲盒</h2>
-          </div>
-          <div v-if="!state.blindboxResult" class="blindbox-body">
-            <p class="blindbox-desc">根据你的兴趣标签，随机抽取一部番剧</p>
-            <button class="primary blindbox-btn" @click="drawBlindbox" :disabled="state.blindboxLoading">
-              {{ state.blindboxLoading ? '抽取中…' : '点击抽取' }}
-            </button>
-          </div>
-          <div v-else class="blindbox-result">
-            <article class="card" @click="openDetail(state.blindboxResult.id)">
-              <img :src="coverSrc(state.blindboxResult.cover_url)" :alt="state.blindboxResult.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
-              <h3>{{ state.blindboxResult.title }}</h3>
-              <p>{{ state.blindboxResult.tags.join(' / ') }}</p>
-              <b>评分 {{ state.blindboxResult.score }}</b>
-            </article>
-            <div class="blindbox-actions">
-              <button class="primary" @click="openDetail(state.blindboxResult.id)">查看详情</button>
-              <button @click="state.blindboxResult = null">再抽一次</button>
-            </div>
-          </div>
-        </section>
         <section v-if="state.user" class="panel home-panel">
           <div class="section-head">
             <h2 data-en="For You">猜你喜欢</h2>
@@ -394,6 +371,31 @@
         </div>
         <p>{{ r.comment }}</p>
         <div class="comment-actions"><button class="ghost" @click="deleteComment(r.id)">删除评论</button></div>
+      </div>
+    </main>
+    <main v-else-if="state.view === 'blindbox' && state.user" key="blindbox">
+      <div class="page-head"><h1>🎁 番剧盲盒</h1><p class="muted">根据你的兴趣标签，随机抽取一部番剧。</p></div>
+      <div class="blindbox-page">
+        <div v-if="!state.blindboxResult" class="panel blindbox-card">
+          <div class="blindbox-body">
+            <p class="blindbox-desc">点击下方按钮，从动漫库中随机抽取一部与你兴趣相关的番剧</p>
+            <button class="primary blindbox-btn" @click="drawBlindbox" :disabled="state.blindboxLoading">
+              {{ state.blindboxLoading ? '抽取中…' : '点击抽取' }}
+            </button>
+          </div>
+        </div>
+        <div v-else class="blindbox-result-page">
+          <article class="card blindbox-result-card" @click="openDetail(state.blindboxResult.id)">
+            <img :src="coverSrc(state.blindboxResult.cover_url)" :alt="state.blindboxResult.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
+            <h3>{{ state.blindboxResult.title }}</h3>
+            <p>{{ state.blindboxResult.tags.join(' / ') }}</p>
+            <b>评分 {{ state.blindboxResult.score }}</b>
+          </article>
+          <div class="blindbox-actions-page">
+            <button class="primary" @click="openDetail(state.blindboxResult.id)">查看详情</button>
+            <button @click="state.blindboxResult = null">再抽一次</button>
+          </div>
+        </div>
       </div>
     </main>
     <main v-else-if="state.view === 'admin' && isAdmin" key="admin">

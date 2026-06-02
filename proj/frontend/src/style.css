@@ -608,43 +608,48 @@ main {
 .guest-home { display: block; max-width: 1200px; margin: 0 auto; }
 .guest-home .discover-panel { width: 100%; }
 
-/* 盲盒面板 */
-.blindbox-panel { margin-bottom: 0; }
+/* 盲盒独立页面 */
+.blindbox-page {
+  max-width: 420px;
+  margin: 0 auto;
+}
+.blindbox-card { padding: 40px 32px; }
 .blindbox-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: 24px 0;
+  gap: 20px;
   text-align: center;
 }
 .blindbox-desc {
   color: var(--muted);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   margin: 0;
 }
 .blindbox-btn {
-  padding: 14px 32px;
-  font-size: var(--fs-base);
+  padding: 16px 40px;
+  font-size: 18px;
   font-weight: 700;
   border-radius: var(--r-pill);
 }
-.blindbox-result {
+.blindbox-result-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  align-items: center;
+  gap: 20px;
 }
-.blindbox-result .card {
+.blindbox-result-card {
+  max-width: 280px;
   cursor: pointer;
   transition: transform .2s ease;
 }
-.blindbox-result .card:hover { transform: translateY(-3px); }
-.blindbox-actions {
+.blindbox-result-card:hover { transform: translateY(-4px); }
+.blindbox-actions-page {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   justify-content: center;
 }
-.blindbox-actions button { padding: 10px 20px; font-size: var(--fs-sm); }
+.blindbox-actions-page button { padding: 12px 24px; font-size: var(--fs-sm); }
 
 .home-panel { margin: 0; }
 .home-panel:not(.discover-panel) { padding: 22px; }
