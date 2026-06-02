@@ -136,14 +136,24 @@ body {
   background:
     radial-gradient(1100px 600px at 88% -10%, rgba(180, 105, 75, .07), transparent 60%),
     radial-gradient(900px 540px at -10% 110%, rgba(95, 117, 97, .06), transparent 55%),
-    linear-gradient(180deg, #f5f3ee 0%, #efece5 100%);
+    linear-gradient(180deg, rgba(245,243,238,0.88) 0%, rgba(239,236,229,0.88) 100%),
+    url(/images/bg.png);
+  background-size: auto, auto, auto, cover;
+  background-attachment: scroll, scroll, scroll, fixed;
+  background-position: center;
+  background-repeat: no-repeat;
   transition: background .35s var(--ease-out);
 }
 :root[data-theme="dark"] body {
   background:
     radial-gradient(1100px 600px at 88% -10%, rgba(180, 105, 75, .12), transparent 60%),
     radial-gradient(900px 540px at -10% 110%, rgba(95, 117, 97, .09), transparent 55%),
-    linear-gradient(180deg, #0e0e10 0%, #0a0a0c 100%);
+    linear-gradient(180deg, rgba(14,14,16,0.92) 0%, rgba(10,10,12,0.92) 100%),
+    url(/images/bg.png);
+  background-size: auto, auto, auto, cover;
+  background-attachment: scroll, scroll, scroll, fixed;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 body::before {
   content: "";
