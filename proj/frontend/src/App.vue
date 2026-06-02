@@ -4,6 +4,7 @@
       <div class="brand" @click="state.view='home'">冰枸动漫网</div>
       <nav>
         <button @click="state.view='home'">发现大厅</button>
+        <button v-if="state.user" @click="state.view='blindbox'; state.blindboxResult = null">番剧盲盒</button>
         <button v-if="state.user" @click="state.view='watch'; loadWatchlist()">追番清单</button>
         <button v-if="state.user" @click="state.view='ratings'; loadCommentRecords()">评论记录</button>
         <button v-if="isAdmin" @click="state.view='admin'; loadAdmin()">管理控制台</button>
