@@ -381,8 +381,24 @@
         <div class="panel"><h2>新增动漫</h2><input v-model="state.form.title" placeholder="标题"><input v-model="state.form.tags" placeholder="标签逗号分隔"><input v-model.number="state.form.year" placeholder="年份"><input v-model.number="state.form.score" placeholder="评分"><input v-model.number="state.form.episodes" placeholder="集数"><input v-model="state.form.play_source" placeholder="播放源名称，例如 B站"><input v-model="state.form.play_url" placeholder="官方播放链接"><textarea v-model="state.form.summary" placeholder="简介"></textarea><button @click="createAnime">新增</button></div>
         <div class="panel"><h2>Bangumi 批量导入</h2><input v-model="state.bangumi.keywords" placeholder="关键词，逗号分隔，例如 动画,新番,热门"><input v-model.number="state.bangumi.max_items" type="number" min="1" max="2000" placeholder="导入数量"><input v-model.number="state.bangumi.page_size" type="number" min="1" max="50" placeholder="每页数量"><input v-model.number="state.bangumi.sleep_seconds" type="number" min="0.2" max="10" step="0.1" placeholder="请求间隔秒数"><button class="primary" @click="importBangumi">开始导入</button><p v-if="state.bangumi.result">{{ state.bangumi.result }}</p></div>
       </section>
-      <section class="panel"><h2>内容管理</h2><table><tbody><tr><th>ID</th><th>标题</th><th>标签</th><th>操作</th></tr><tr v-for="a in state.adminAnimes" :key="a.id"><td>{{ a.id }}</td><td>{{ a.title }}</td><td>{{ a.tags.join(',') }}</td><td><button @click="deleteAnime(a.id)">删除</button></td></tr></tbody></table></section>
-      <section class="panel"><h2>审计日志</h2><div v-for="l in state.logs" :key="l.id" class="log">{{ l.created_at }} ｜ {{ l.actor }} ｜ {{ l.action }} ｜ {{ l.ip }} ｜ {{ l.status_code }}</div></section>
+      <section class="panel collapsible" :class="{ expanded: state.adminContentExpanded }">
+        <h2 @click="state.adminContentExpanded = !state.adminContentExpanded" class="collapsible-header">
+          内容管理
+          <span class="collapse-icon">{{ state.adminContentExpanded ? '▼' : '▶' }}</span>
+        </h2>
+        <div class="collapsible-body" v-show="state.adminContentExpanded">
+          <table><tbody><tr><th>ID</th><th>标题</th><th>标签</th><th>操作</th></tr><tr v-for="a in state.adminAnimes" :key="a.id"><td>{{ a.id }}</td><td>{{ a.title }}</td><td>{{ a.tags.join(',') }}</td><td><button @click="deleteAnime(a.id)">删除</button></td></tr></tbody></table>
+        </div>
+      </section>
+      <section class="panel collapsible" :class="{ expanded: state.adminLogExpanded }">
+        <h2 @click="state.adminLogExpanded = !state.adminLogExpanded" class="collapsible-header">
+          审计日志
+          <span class="collapse-icon">{{ state.adminLogExpanded ? '▼' : '▶' }}</span>
+        </h2>
+        <div class="collapsible-body" v-show="state.adminLogExpanded">
+          <div v-for="l in state.logs" :key="l.id" class="log">{{ l.created_at }} ｜ {{ l.actor }} ｜ {{ l.action }} ｜ {{ l.ip }} ｜ {{ l.status_code }}</div>
+        </div>
+      </section>
     </main>
     </Transition>
 
@@ -455,7 +471,7 @@ const state = reactive({
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {},
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
-  dashboard: null, settings: null, logs: [], adminAnimes: [],
+  dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false,
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
 })
