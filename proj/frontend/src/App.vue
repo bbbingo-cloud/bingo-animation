@@ -125,7 +125,7 @@
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
         <section v-if="state.user" class="panel home-panel">
           <div class="section-head">
-            <h2 data-en="For You">猜你喜欢</h2>
+            <h2 data-en="For You">猜你喜欢<img class="mascot-img" src="/images/mascot.png?v=1" alt=""></h2>
             <button @click="refreshRecommendations" :disabled="state.recommendationRefreshing">{{ state.recommendationRefreshing ? '刷新中…' : '换一批' }}</button>
           </div>
           <div class="cards compact-cards">
@@ -140,7 +140,7 @@
 
         <section class="panel home-panel discover-panel">
           <div class="section-head">
-            <h2 data-en="Discover">综合发现大厅</h2>
+            <h2 data-en="Discover">综合发现大厅<img class="mascot-img" src="/images/mascot.png?v=1" alt=""></h2>
             <button class="filter-toggle-btn" @click="state.filtersOpen = !state.filtersOpen" :class="{ active: state.filtersOpen }" @touchend.prevent="state.filtersOpen = !state.filtersOpen">
               <span class="filter-toggle-label">{{ state.filtersOpen ? '收起' : '筛选' }}</span>
             </button>
@@ -288,7 +288,7 @@
         </div>
       </section>
       <div class="section-head review-switch-head">
-        <h2 :data-en="state.reviewTab === 'short' ? 'Short Reviews' : 'Long Reviews'">{{ state.reviewTab === 'short' ? '短评' : '长评' }}</h2>
+        <h2 :data-en="state.reviewTab === 'short' ? 'Short Reviews' : 'Long Reviews'">{{ state.reviewTab === 'short' ? '短评' : '长评' }}<img class="mascot-img" src="/images/mascot.png?v=1" alt=""></h2>
         <div class="review-tabs">
           <button :class="{active: state.reviewTab === 'short'}" @click="state.reviewTab='short'">短评 {{ state.selected.short_comments?.length || 0 }}</button>
           <button :class="{active: state.reviewTab === 'long'}" @click="state.reviewTab='long'">长评 {{ state.selected.long_reviews?.length || 0 }}</button>
@@ -379,7 +379,7 @@
         </div>
       </template>
       <div class="section-head">
-        <h2 data-en="Similar">相似拓展</h2>
+        <h2 data-en="Similar">相似拓展<img class="mascot-img" src="/images/mascot.png?v=1" alt=""></h2>
         <button @click="refreshSimilar" :disabled="state.similarRefreshing">{{ state.similarRefreshing ? '刷新中…' : '换一批' }}</button>
       </div>
       <p v-if="state.similarLoading" class="muted">相似推荐正在加载…</p>
@@ -388,7 +388,7 @@
       </div>
     </main>
     <main v-else-if="state.view === 'watch'" key="watch">
-      <div class="page-head"><h1>追番清单</h1><p class="muted">所有进度自动同步，回归继续看番。</p></div>
+      <div class="page-head"><h1>追番清单<img class="mascot-img" src="/images/m3.png" alt=""></h1><p class="muted">所有进度自动同步，回归继续看番。</p></div>
       <div v-if="!state.watchlist.length" class="panel empty-state">还没有追番记录，去发现大厅挑一部喜欢的番剧吧。</div>
       <div v-else class="cards compact-cards discover-cards">
         <article v-for="(w, i) in state.watchlist" :key="w.id" class="card" :style="{'--i':i}" @click="openDetail(w.anime.id)">
@@ -406,7 +406,7 @@
       </div>
     </main>
     <main v-else-if="state.view === 'ratings'" key="ratings">
-      <div class="page-head"><h1>我的评论记录</h1><p class="muted">温柔记录每一次心动与吐槽。</p></div>
+      <div class="page-head"><h1>我的评论记录<img class="mascot-img" src="/images/m3.png" alt=""></h1><p class="muted">温柔记录每一次心动与吐槽。</p></div>
       <div v-if="!state.commentRecords.length" class="panel empty-state">暂无评论记录，去动漫详情页提交第一条评论吧。</div>
       <div v-for="r in state.commentRecords" :key="r.id" class="panel comment-record">
         <div class="comment-record-head">
@@ -418,7 +418,7 @@
       </div>
     </main>
     <main v-else-if="state.view === 'blindbox' && state.user" key="blindbox">
-      <div class="page-head"><h1>🎁 番剧盲盒</h1><p class="muted">根据你的兴趣标签，随机抽取一部番剧。</p></div>
+      <div class="page-head"><h1>🎁 番剧盲盒<img class="mascot-img" src="/images/m3.png" alt=""></h1><p class="muted">根据你的兴趣标签，随机抽取一部番剧。</p></div>
       <div class="blindbox-page">
         <div v-if="!state.blindboxResult" class="panel blindbox-card">
           <div class="blindbox-body">
