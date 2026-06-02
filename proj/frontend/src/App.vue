@@ -399,6 +399,15 @@
           <div v-for="l in state.logs" :key="l.id" class="log">{{ l.created_at }} ｜ {{ l.actor }} ｜ {{ l.action }} ｜ {{ l.ip }} ｜ {{ l.status_code }}</div>
         </div>
       </section>
+      <section class="panel collapsible" :class="{ expanded: state.adminUserExpanded }">
+        <h2 @click="state.adminUserExpanded = !state.adminUserExpanded" class="collapsible-header">
+          用户管理
+          <span class="collapse-icon">{{ state.adminUserExpanded ? '▼' : '▶' }}</span>
+        </h2>
+        <div class="collapsible-body" v-show="state.adminUserExpanded">
+          <table><tbody><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th>操作</th></tr><tr v-for="u in state.adminUsers" :key="u.id"><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.nickname }}</td><td>{{ u.role }}</td><td><span :class="u.is_active ? 'status-active' : 'status-inactive'">{{ u.is_active ? '正常' : '已禁用' }}</span></td><td><button :class="u.is_active ? 'danger' : 'primary'" @click="toggleUserActive(u)">{{ u.is_active ? '禁止登录' : '允许登录' }}</button><button v-if="state.userResetForm.id !== u.id" @click="state.userResetForm = { id: u.id, password: '' }">重置密码</button><template v-else><input v-model="state.userResetForm.password" placeholder="新密码（至少6位）" type="password"><button class="primary" @click="resetUserPassword(u)">确认</button><button @click="state.userResetForm = { id: null, password: '' }">取消</button></template></td></tr></tbody></table>
+        </div>
+      </section>
     </main>
     </Transition>
 
@@ -471,7 +480,7 @@ const state = reactive({
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {},
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
-  dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false,
+  dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' },
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
 })
@@ -581,7 +590,10 @@ async function loadCommentRecords() { if (state.user) { const localRows = state.
 async function deleteComment(id) { try { if (!String(id).startsWith('local-')) await request(`/me/comments/${id}`, { method: 'DELETE' }); state.commentRecords = state.commentRecords.filter(x => x.id !== id); if (state.selected) await openDetail(state.selected.id); flash('评论已删除') } catch (e) { fail(e) } }
 async function loadRecommendations(refresh = false) { if (state.user) state.recommendations = (await request(`/recommendations${refresh ? '?refresh=true' : ''}`, { timeout: 8000 })).map(localizeAnime) }
 async function refreshRecommendations() { if (!state.user || state.recommendationRefreshing) return; state.recommendationRefreshing = true; try { state.recommendations = (await request('/recommendations?refresh=true', { timeout: 8000 })).map(localizeAnime) } catch (e) { fail(e) } finally { state.recommendationRefreshing = false } }
-async function loadAdmin() { if (!isAdmin.value) return; state.dashboard = await request('/admin/dashboard'); state.settings = await request('/admin/settings'); state.logs = await request('/admin/audit-logs'); const res = await request('/animes?limit=200'); state.adminAnimes = res.items.map(localizeAnime) }
+async function loadAdmin() { if (!isAdmin.value) return; state.dashboard = await request('/admin/dashboard'); state.settings = await request('/admin/settings'); state.logs = await request('/admin/audit-logs'); const res = await request('/animes?limit=200'); state.adminAnimes = res.items.map(localizeAnime); await loadUsers() }
+async function loadUsers() { if (!isAdmin.value) return; state.adminUsers = await request('/admin/users') }
+async function toggleUserActive(u) { try { await request(`/admin/users/${u.id}`, { method: 'PUT', body: JSON.stringify({ is_active: !u.is_active }) }); flash(u.is_active ? '已禁用账号' : '已启用账号'); await loadUsers(); await loadAdmin() } catch (e) { fail(e) } }
+async function resetUserPassword(u) { const pw = state.userResetForm.password.trim(); if (!pw || pw.length < 6) { fail('密码至少6位'); return } try { await request(`/admin/users/${u.id}`, { method: 'PUT', body: JSON.stringify({ password: pw }) }); flash('密码已重置'); state.userResetForm = { id: null, password: '' } } catch (e) { fail(e) } }
 async function saveSettings() { try { await request('/admin/settings', { method: 'PUT', body: JSON.stringify(state.settings) }); flash('参数已保存'); await loadAdmin() } catch (e) { fail(e) } }
 async function createAnime() { try { const payload = { ...state.form, tags: state.form.tags.split(',').map(x => x.trim()).filter(Boolean) }; await request('/admin/animes', { method: 'POST', body: JSON.stringify(payload) }); flash('动漫已新增'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e) } }
 async function deleteAnime(id) { try { await request(`/admin/animes/${id}`, { method: 'DELETE' }); flash('删除成功'); await loadAnimes(); await loadAdmin() } catch (e) { fail(e) } }

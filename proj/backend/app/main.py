@@ -53,6 +53,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(256))
     role: Mapped[str] = mapped_column(String(32), default="user")
     interests: Mapped[str] = mapped_column(String(256), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -212,6 +213,12 @@ class SettingIn(BaseModel):
     bangumi_api_key: str = ""
     cron_expression: str
     task_enabled: bool
+
+
+class AdminUserUpdateIn(BaseModel):
+    nickname: str = ""
+    password: str = ""
+    is_active: bool | None = None
 
 
 class BangumiImportIn(BaseModel):
@@ -438,6 +445,8 @@ def init_db():
         user_columns = [row[1] for row in db.execute(text("PRAGMA table_info(users)")).all()]
         if "avatar_url" not in user_columns:
             db.execute(text("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''"))
+        if "is_active" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1"))
         anime_columns = [row[1] for row in db.execute(text("PRAGMA table_info(animes)")).all()]
         if "play_url" not in anime_columns:
             db.execute(text("ALTER TABLE animes ADD COLUMN play_url VARCHAR(512) DEFAULT ''"))
@@ -524,6 +533,8 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == data.username).first()
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="账号或密码错误")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="账号已被禁用，请联系管理员")
     log_action(db, request, user.username, "用户登录", user.id)
     return {"token": token_for(user), "user": user_payload(user)}
 
@@ -974,6 +985,42 @@ def import_bangumi(data: BangumiImportIn, request: Request, admin: User = Depend
 def audit_logs(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     rows = db.query(ActionLog).order_by(ActionLog.created_at.desc()).limit(100).all()
     return [{"id": x.id, "actor": x.actor, "action": x.action, "ip": x.ip, "status_code": x.status_code, "created_at": x.created_at.isoformat()} for x in rows]
+
+
+@app.get("/api/admin/users")
+def admin_users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
+    rows = db.query(User).order_by(User.created_at.desc()).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "nickname": u.nickname,
+            "role": u.role,
+            "is_active": u.is_active,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+        }
+        for u in rows
+    ]
+
+
+@app.put("/api/admin/users/{user_id}")
+def update_admin_user(user_id: int, data: AdminUserUpdateIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    if user.id == admin.id and data.is_active is not None and not data.is_active:
+        raise HTTPException(status_code=400, detail="不能禁用当前登录的管理员账号")
+    if data.nickname.strip():
+        user.nickname = data.nickname.strip()
+    if data.password.strip():
+        user.password_hash = hash_password(data.password.strip())
+    if data.is_active is not None:
+        user.is_active = data.is_active
+    db.commit()
+    action = "更新用户信息" if data.is_active is None else ("启用账号" if data.is_active else "禁用账号")
+    log_action(db, request, admin.username, action, user.id)
+    return {"message": "操作成功"}
+
 
 
 if FRONTEND_DIST.exists():

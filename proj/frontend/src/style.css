@@ -410,6 +410,10 @@ main {
 }
 .panel:first-of-type { margin-top: 0; }
 
+/* —— 用户管理状态标签 —— */
+.status-active { color: var(--success); font-weight: 600; }
+.status-inactive { color: var(--danger); font-weight: 600; }
+
 /* —— 可折叠面板 —— */
 .panel.collapsible { padding: 0; }
 .panel.collapsible .collapsible-header {
