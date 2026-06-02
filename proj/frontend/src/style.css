@@ -465,6 +465,45 @@ main {
 .dash-stat-row span { color: var(--muted); }
 .dash-stat-row b { font-size: 18px; }
 
+/* —— 管理控制台侧边栏布局 —— */
+.admin-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+.admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+}
+.admin-sidebar button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.admin-sidebar button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+.admin-sidebar button.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  box-shadow: 0 1px 0 rgba(255,255,255,.14) inset, 0 6px 14px -6px rgba(0,0,0,.35);
+}
+.admin-content { min-width: 0; }
+.admin-content .panel { margin: 0; }
+
 /* —— 可折叠面板 —— */
 .panel.collapsible { padding: 0; }
 .panel.collapsible .collapsible-header {
@@ -1667,6 +1706,22 @@ table td button {
 
   /* 底部导航栏文字防截断 */
   nav button { padding: 10px 6px; font-size: 12px; gap: 2px; }
+
+  /* 管理控制台侧边栏 -> 顶部横向 */
+  .admin-layout { grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+  .admin-sidebar {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-sidebar::-webkit-scrollbar { display: none; }
+  .admin-sidebar button {
+    flex-shrink: 0;
+    padding: 10px 14px;
+    font-size: var(--fs-xs);
+  }
 
   /* 触控热区下限 44px */
   button, .play-sources a, nav button, .pg-btn { min-height: 38px; }
