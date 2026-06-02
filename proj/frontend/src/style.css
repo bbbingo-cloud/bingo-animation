@@ -2092,21 +2092,6 @@ main {
   .notif-dropdown { right: 0; width: 92vw; left: 4vw; }
 }
 
-/* —— 标题吉祥物 —— */
-.mascot-title {
-  width: 56px; height: 56px;
-  object-fit: contain;
-  vertical-align: middle;
-  margin-left: 8px;
-  pointer-events: none;
-  opacity: .95;
-  transition: transform .3s var(--ease-out);
-}
-.mascot-title:hover { transform: scale(1.08); }
-@media (max-width: 640px) {
-  .mascot-title { width: 44px; height: 44px; margin-left: 6px; }
-}
-
 
 
 
