@@ -383,6 +383,11 @@ def anime_payload(a: Anime, include_summary: bool = False, translate_text: bool 
     }
 
 
+def bj_time(dt: datetime) -> str:
+    """UTC 转北京时间 ISO 字符串"""
+    return (dt + timedelta(hours=8)).isoformat()
+
+
 def user_payload(user: User):
     interests = valid_interests(user.interests.split(",") if user.interests else [])
     return {
@@ -892,7 +897,7 @@ def dashboard(_: User = Depends(admin_user), db: Session = Depends(get_db)):
         "system_status": "运行正常",
         "system_health": "健康",
         "crash_detected": False,
-        "recent_logs": [{"actor": x.actor, "action": x.action, "created_at": x.created_at.isoformat()} for x in recent_logs],
+        "recent_logs": [{"actor": x.actor, "action": x.action, "created_at": bj_time(x.created_at)} for x in recent_logs],
         "behavior_stats": {
             "today_logins": today_logins,
             "today_ratings": today_ratings,
@@ -999,7 +1004,7 @@ def import_bangumi(data: BangumiImportIn, request: Request, admin: User = Depend
 @app.get("/api/admin/audit-logs")
 def audit_logs(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     rows = db.query(ActionLog).order_by(ActionLog.created_at.desc()).limit(100).all()
-    return [{"id": x.id, "actor": x.actor, "action": x.action, "ip": x.ip, "status_code": x.status_code, "created_at": x.created_at.isoformat()} for x in rows]
+    return [{"id": x.id, "actor": x.actor, "action": x.action, "ip": x.ip, "status_code": x.status_code, "created_at": bj_time(x.created_at)} for x in rows]
 
 
 @app.get("/api/admin/users")
@@ -1012,7 +1017,7 @@ def admin_users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
             "nickname": u.nickname,
             "role": u.role,
             "is_active": u.is_active,
-            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "created_at": bj_time(u.created_at) if u.created_at else None,
         }
         for u in rows
     ]
@@ -1036,6 +1041,28 @@ def update_admin_user(user_id: int, data: AdminUserUpdateIn, request: Request, a
     log_action(db, request, admin.username, action, user.id)
     return {"message": "操作成功"}
 
+
+@app.get("/api/blindbox")
+def blindbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    interests = valid_interests(user.interests.split(",") if user.interests else [])
+    watched_ids = {x.anime_id for x in db.query(WatchItem).filter(WatchItem.user_id == user.id).all()}
+    rated_ids = {x.anime_id for x in db.query(Rating).filter(Rating.user_id == user.id).all()}
+    commented_ids = {x.anime_id for x in db.query(AnimeComment).filter(AnimeComment.user_id == user.id).all()}
+    excluded = watched_ids | rated_ids | commented_ids
+    all_animes = db.query(Anime).all()
+    candidates = []
+    for a in all_animes:
+        if a.id in excluded:
+            continue
+        tags = [t.strip() for t in (a.tags or "").split(",") if t.strip()]
+        if interests and any(t in interests for t in tags):
+            candidates.append(a)
+    if not candidates and all_animes:
+        candidates = [a for a in all_animes if a.id not in excluded]
+    if not candidates:
+        raise HTTPException(status_code=404, detail="没有可推荐的番剧了，你已经全部看过啦")
+    pick = random.choice(candidates)
+    return anime_payload(pick)
 
 
 if FRONTEND_DIST.exists():

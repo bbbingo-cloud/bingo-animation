@@ -596,7 +596,7 @@ main {
 .comment-actions button:hover { color: var(--danger); border-color: var(--line-2); }
 
 /* ==========================================================
-   首页 · 便当格布局 · 卡片 · 章节头 · 筛选 · 分页
+   首页 · 便当格布局 · 卡片 · 章节头 · 筛选 · 分页 · 盲盒
    ========================================================== */
 
 .home-columns {
@@ -607,6 +607,44 @@ main {
 }
 .guest-home { display: block; max-width: 1200px; margin: 0 auto; }
 .guest-home .discover-panel { width: 100%; }
+
+/* 盲盒面板 */
+.blindbox-panel { margin-bottom: 0; }
+.blindbox-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 0;
+  text-align: center;
+}
+.blindbox-desc {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin: 0;
+}
+.blindbox-btn {
+  padding: 14px 32px;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  border-radius: var(--r-pill);
+}
+.blindbox-result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.blindbox-result .card {
+  cursor: pointer;
+  transition: transform .2s ease;
+}
+.blindbox-result .card:hover { transform: translateY(-3px); }
+.blindbox-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.blindbox-actions button { padding: 10px 20px; font-size: var(--fs-sm); }
 
 .home-panel { margin: 0; }
 .home-panel:not(.discover-panel) { padding: 22px; }

@@ -99,6 +99,29 @@
     <Transition name="view-fade" mode="out-in">
     <main v-if="state.view === 'home'" key="home">
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
+        <section v-if="state.user" class="panel home-panel blindbox-panel">
+          <div class="section-head">
+            <h2>🎁 番剧盲盒</h2>
+          </div>
+          <div v-if="!state.blindboxResult" class="blindbox-body">
+            <p class="blindbox-desc">根据你的兴趣标签，随机抽取一部番剧</p>
+            <button class="primary blindbox-btn" @click="drawBlindbox" :disabled="state.blindboxLoading">
+              {{ state.blindboxLoading ? '抽取中…' : '点击抽取' }}
+            </button>
+          </div>
+          <div v-else class="blindbox-result">
+            <article class="card" @click="openDetail(state.blindboxResult.id)">
+              <img :src="coverSrc(state.blindboxResult.cover_url)" :alt="state.blindboxResult.title" @error="useFallbackCover" loading="lazy" referrerpolicy="no-referrer">
+              <h3>{{ state.blindboxResult.title }}</h3>
+              <p>{{ state.blindboxResult.tags.join(' / ') }}</p>
+              <b>评分 {{ state.blindboxResult.score }}</b>
+            </article>
+            <div class="blindbox-actions">
+              <button class="primary" @click="openDetail(state.blindboxResult.id)">查看详情</button>
+              <button @click="state.blindboxResult = null">再抽一次</button>
+            </div>
+          </div>
+        </section>
         <section v-if="state.user" class="panel home-panel">
           <div class="section-head">
             <h2 data-en="For You">猜你喜欢</h2>
@@ -513,6 +536,7 @@ const state = reactive({
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' }, adminSettingsExpanded: false, adminCreateExpanded: false, adminBangumiExpanded: false, adminTab: 'settings',
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
+  blindboxResult: null, blindboxLoading: false,
   form: { title: '', summary: '', cover_url: '', tags: '奇幻,冒险', year: 2024, score: 8.5, status: '连载', episodes: 12, studio: 'Kunpeng Studio', cast: '', play_url: '', play_source: '' }
 })
 
@@ -621,6 +645,7 @@ async function loadCommentRecords() { if (state.user) { const localRows = state.
 async function deleteComment(id) { try { if (!String(id).startsWith('local-')) await request(`/me/comments/${id}`, { method: 'DELETE' }); state.commentRecords = state.commentRecords.filter(x => x.id !== id); if (state.selected) await openDetail(state.selected.id); flash('评论已删除') } catch (e) { fail(e) } }
 async function loadRecommendations(refresh = false) { if (state.user) state.recommendations = (await request(`/recommendations${refresh ? '?refresh=true' : ''}`, { timeout: 8000 })).map(localizeAnime) }
 async function refreshRecommendations() { if (!state.user || state.recommendationRefreshing) return; state.recommendationRefreshing = true; try { state.recommendations = (await request('/recommendations?refresh=true', { timeout: 8000 })).map(localizeAnime) } catch (e) { fail(e) } finally { state.recommendationRefreshing = false } }
+async function drawBlindbox() { if (!state.user || state.blindboxLoading) return; state.blindboxLoading = true; try { const anime = await request('/blindbox', { timeout: 8000 }); state.blindboxResult = localizeAnime(anime); flash('盲盒抽取成功！') } catch (e) { fail(e) } finally { state.blindboxLoading = false } }
 async function loadAdmin() { if (!isAdmin.value) return; state.dashboard = await request('/admin/dashboard'); state.settings = await request('/admin/settings'); state.logs = await request('/admin/audit-logs'); const res = await request('/animes?limit=200'); state.adminAnimes = res.items.map(localizeAnime); await loadUsers() }
 async function loadUsers() { if (!isAdmin.value) return; state.adminUsers = await request('/admin/users') }
 async function toggleUserActive(u) { try { await request(`/admin/users/${u.id}`, { method: 'PUT', body: JSON.stringify({ is_active: !u.is_active }) }); flash(u.is_active ? '已禁用账号' : '已启用账号'); await loadUsers(); await loadAdmin() } catch (e) { fail(e) } }
