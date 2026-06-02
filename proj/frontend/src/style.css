@@ -939,6 +939,77 @@ main {
 }
 .user-dropdown button:hover { background: var(--surface-3); color: var(--ink); transform: none; box-shadow: none; }
 
+/* —— 通知铃铛 —— */
+.notif-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  border: none;
+  cursor: pointer;
+}
+.notif-bell:hover { background: var(--surface-2); }
+.bell-icon { font-size: 18px; }
+.notif-badge {
+  position: absolute;
+  top: -2px; right: -2px;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1;
+}
+.notif-dropdown {
+  position: absolute; right: 52px; top: calc(100% + 10px);
+  z-index: 50;
+  width: 320px; max-height: 420px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  padding: 0;
+  animation: cardIn .2s var(--ease-out);
+}
+.notif-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.notif-head b { font-size: var(--fs-sm); }
+.notif-head button {
+  padding: 5px 10px; font-size: var(--fs-xs);
+  border-radius: var(--r-pill);
+  background: transparent; color: var(--accent);
+  border: none; cursor: pointer;
+}
+.notif-head button:hover { text-decoration: underline; }
+.notif-empty { padding: 28px; text-align: center; color: var(--muted); font-size: var(--fs-sm); }
+.notif-list { padding: 6px 0; }
+.notif-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+  transition: background .15s ease;
+}
+.notif-item:last-child { border-bottom: none; }
+.notif-item:hover { background: var(--surface-2); }
+.notif-item.unread { background: rgba(49,87,213,.04); }
+.notif-item.unread:hover { background: rgba(49,87,213,.08); }
+.notif-type { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+.notif-preview { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-time { font-size: 11px; color: var(--muted-2); margin-top: 4px; display: block; }
+
 /* —— 兴趣标签 chips —— */
 .chips {
   display: flex; flex-wrap: wrap; gap: 8px;
@@ -2014,6 +2085,11 @@ main {
   nav button { min-height: 44px; }
   .user-trigger { min-height: 44px; }
   .play-sources a { min-height: 44px; }
+  .notif-bell { min-height: 44px; min-width: 44px; }
+}
+
+@media (max-width: 480px) {
+  .notif-dropdown { right: 0; width: 92vw; left: 4vw; }
 }
 
 

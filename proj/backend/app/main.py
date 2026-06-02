@@ -127,6 +127,19 @@ class ReplyLike(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    type: Mapped[str] = mapped_column(String(32), default="like_comment")
+    actor_nickname: Mapped[str] = mapped_column(String(64), default="")
+    content_preview: Mapped[str] = mapped_column(String(256), default="")
+    anime_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    target_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
 class WatchItem(Base):
     __tablename__ = "watch_items"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -456,6 +469,15 @@ def log_action(db: Session, request: Request, actor: str, action: str, user_id: 
     db.commit()
 
 
+def create_notification(db: Session, recipient_id: int, notif_type: str, actor_nickname: str, content_preview: str, anime_id: Optional[int] = None, target_id: Optional[int] = None):
+    db.add(Notification(user_id=recipient_id, type=notif_type, actor_nickname=actor_nickname, content_preview=content_preview[:200], anime_id=anime_id, target_id=target_id))
+    db.commit()
+
+
+def notification_payload(n: Notification):
+    return {"id": n.id, "type": n.type, "actor_nickname": n.actor_nickname, "content_preview": n.content_preview, "anime_id": n.anime_id, "target_id": n.target_id, "is_read": n.is_read, "created_at": bj_time(n.created_at)}
+
+
 seed_animes = [
     ("葬送的芙莉莲", "勇者一行打倒魔王后的后日谈，讲述长寿精灵重新理解人类情感的旅程。", "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600", "奇幻,治愈,冒险", 2023, 9.5, "完结", 28, "Madhouse", "种崎敦美,冈本信彦"),
     ("迷宫饭", "冒险小队在地下迷宫中一边烹饪魔物一边营救伙伴。", "https://images.unsplash.com/photo-1612036782180-6f0b6cd846fe?w=600", "奇幻,美食,冒险", 2024, 9.1, "连载", 24, "TRIGGER", "熊谷健太郎,千本木彩花"),
@@ -752,6 +774,8 @@ def like_comment(comment_id: int, request: Request, user: User = Depends(current
     if not existing:
         db.add(CommentLike(user_id=user.id, comment_id=comment_id))
         db.commit()
+        if comment.user_id != user.id:
+            create_notification(db, comment.user_id, "like_comment", user.nickname, comment.comment[:80], anime_id=comment.anime_id, target_id=comment.id)
     return comment_payload(comment, user=user, db=db)
 
 
@@ -776,6 +800,8 @@ def like_reply(reply_id: int, request: Request, user: User = Depends(current_use
     if not existing:
         db.add(ReplyLike(user_id=user.id, reply_id=reply_id))
         db.commit()
+        if reply.user_id != user.id:
+            create_notification(db, reply.user_id, "like_reply", user.nickname, reply.content[:80], anime_id=reply.comment.anime_id, target_id=reply.id)
     return reply_payload(reply, user=user, db=db)
 
 
@@ -801,7 +827,32 @@ def create_reply(comment_id: int, data: ReplyIn, request: Request, user: User = 
     db.commit()
     db.refresh(reply)
     log_action(db, request, user.username, f"回复评论 {comment_id}", user.id)
-    return reply_payload(reply)
+    if comment.user_id != user.id:
+        create_notification(db, comment.user_id, "reply_to_comment", user.nickname, data.content[:80], anime_id=comment.anime_id, target_id=reply.id)
+    return reply_payload(reply, user=user, db=db)
+
+
+@app.get("/api/notifications")
+def get_notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.query(Notification).filter(Notification.user_id == user.id).order_by(Notification.created_at.desc()).limit(50).all()
+    return {"notifications": [notification_payload(x) for x in rows], "unread_count": db.query(Notification).filter(Notification.user_id == user.id, Notification.is_read == False).count()}
+
+
+@app.post("/api/notifications/{notif_id}/read")
+def read_notification(notif_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    n = db.query(Notification).filter(Notification.id == notif_id, Notification.user_id == user.id).first()
+    if not n:
+        raise HTTPException(status_code=404, detail="通知不存在")
+    n.is_read = True
+    db.commit()
+    return notification_payload(n)
+
+
+@app.post("/api/notifications/read-all")
+def read_all_notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.query(Notification).filter(Notification.user_id == user.id, Notification.is_read == False).update({"is_read": True})
+    db.commit()
+    return {"message": "全部已读"}
 
 
 @app.delete("/api/comments/replies/{reply_id}")

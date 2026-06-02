@@ -18,6 +18,29 @@
           <span class="theme-txt">{{ themeLabel }}</span>
         </button>
         <div v-if="state.user" class="account user-menu" ref="userMenuRef" @touchstart.stop>
+          <button class="notif-bell" @click="state.notifOpen = !state.notifOpen" @touchend.prevent="state.notifOpen = !state.notifOpen">
+            <span class="bell-icon">🔔</span>
+            <span v-if="state.unreadCount > 0" class="notif-badge">{{ state.unreadCount > 99 ? '99+' : state.unreadCount }}</span>
+          </button>
+          <div v-if="state.notifOpen" class="notif-dropdown" ref="notifRef">
+            <div class="notif-head">
+              <b>消息提醒</b>
+              <button v-if="state.unreadCount > 0" @click="readAllNotifications">全部已读</button>
+            </div>
+            <div v-if="state.notifications.length === 0" class="notif-empty">暂无消息</div>
+            <div v-else class="notif-list">
+              <div v-for="n in state.notifications" :key="n.id" :class="['notif-item', { unread: !n.is_read }]" @click="openNotif(n)">
+                <div class="notif-type">
+                  <span v-if="n.type === 'like_comment'">❤️ 赞了你的评论</span>
+                  <span v-else-if="n.type === 'like_reply'">❤️ 赞了你的回复</span>
+                  <span v-else-if="n.type === 'reply_to_comment'">💬 回复了你的评论</span>
+                  <span v-else>通知</span>
+                </div>
+                <p class="notif-preview">{{ n.actor_nickname }}：{{ n.content_preview }}</p>
+                <small class="notif-time">{{ formatDate(n.created_at) }}</small>
+              </div>
+            </div>
+          </div>
           <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen" @touchend.prevent="state.userMenuOpen = !state.userMenuOpen">
             <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
             <span>{{ state.user.nickname }}</span>
@@ -567,7 +590,7 @@ const state = reactive({
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
   tags: ['热血', '治愈', '搞笑', '恋爱', '校园', '奇幻', '科幻', '战斗', '冒险', '悬疑', '日常', '运动', '音乐', '美食', '国产', '少儿'],
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
-  animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {},
+  animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {}, notifications: [], unreadCount: 0, notifOpen: false,
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
   profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' }, adminSettingsExpanded: false, adminCreateExpanded: false, adminBangumiExpanded: false, adminTab: 'settings',
@@ -583,7 +606,7 @@ const paginationPages = computed(() => { const t = state.animeTotalPages, c = st
 
 function flash(msg) { state.notice = msg; setTimeout(() => { state.notice = '' }, 2200) }
 function fail(e) { state.error = e.message; setTimeout(() => { state.error = '' }, 3000) }
-function logout() { localStorage.removeItem('token'); state.token = ''; state.user = null; state.userMenuOpen = false; state.view = 'home'; state.modal = ''; state.login.username = ''; state.login.password = '' }
+function logout() { localStorage.removeItem('token'); state.token = ''; state.user = null; state.userMenuOpen = false; state.notifOpen = false; state.view = 'home'; state.modal = ''; state.login.username = ''; state.login.password = '' }
 function captchaCode() { return Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('') }
 function captchaSvg(code) {
   const chars = code.split('').map((c, i) => `<text x="${18 + i * 24}" y="${35 + Math.random() * 8}" font-size="${24 + Math.random() * 6}" font-weight="800" fill="${['#3157d5', '#7b4dff', '#e5484d', '#19a974'][i % 4]}" transform="rotate(${Math.random() * 24 - 12} ${18 + i * 24} 35)">${c}</text>`).join('')
@@ -636,7 +659,10 @@ function addRatingEmoji(field, emoji) { state.rating[field] = `${state.rating[fi
 function addReplyEmoji(commentId, emoji) { state.replyDrafts[commentId] = `${state.replyDrafts[commentId] || ''}${emoji}` }
 function toggleReplyBox(commentId) { state.openReplyBoxes[commentId] = !state.openReplyBoxes[commentId] }
 function canDeleteReply(reply) { return state.user && (reply.user === state.user.nickname || state.user.role === 'admin') }
-async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || [] } catch { logout() } } }
+async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || []; await loadNotifications() } catch { logout() } } }
+async function loadNotifications() { if (!state.user) return; try { const res = await request('/notifications'); state.notifications = res.notifications || []; state.unreadCount = res.unread_count || 0 } catch (e) { /* ignore */ } }
+async function readAllNotifications() { if (!state.user || state.unreadCount === 0) return; try { await request('/notifications/read-all', { method: 'POST' }); await loadNotifications(); flash('全部已读') } catch (e) { fail(e) } }
+async function openNotif(n) { try { if (!n.is_read) { await request(`/notifications/${n.id}/read`, { method: 'POST' }); n.is_read = true; state.unreadCount = Math.max(0, state.unreadCount - 1) } if (n.anime_id) { state.notifOpen = false; await openDetail(n.anime_id) } } catch (e) { fail(e) } }
 function formatDate(iso) { if (!iso) return ''; try { const s = String(iso).replace(' ', 'T'); const utc = new Date(/[Zz]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z'); const bj = new Date(utc.getTime() + 8 * 3600000); const pad = n => String(n).padStart(2, '0'); return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth()+1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}` } catch { return String(iso) } }
 function openUserCenter() { if (!state.user) return; state.userMenuOpen = false; state.userPanel = 'overview'; state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || ''; state.password.old_password = ''; state.password.new_password = ''; state.view = 'userCenter'; if (!state.watchlist.length) loadWatchlist(); if (!state.commentRecords.length) loadCommentRecords() }
 function openUserPanel(panel) { state.userPanel = panel; if (panel === 'profile') { state.profile.nickname = state.user.nickname || ''; state.profile.avatar_url = state.user.avatar_url || '' } }
@@ -736,7 +762,9 @@ onMounted(() => {
   state.theme = saved
   applyTheme(saved)
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'system') applyTheme('system') })
-  const closeMenuOutside = e => { if (userMenuRef.value && !userMenuRef.value.contains(e.target)) state.userMenuOpen = false }
+  const closeMenuOutside = e => {
+    if (userMenuRef.value && !userMenuRef.value.contains(e.target)) { state.userMenuOpen = false; state.notifOpen = false }
+  }
   document.addEventListener('click', closeMenuOutside)
   document.addEventListener('touchstart', closeMenuOutside, { passive: true })
   setInterval(() => { fetch(`${API}/animes?limit=1`).catch(() => {}) }, 20000)
