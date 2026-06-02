@@ -111,6 +111,22 @@ class CommentReply(Base):
     comment: Mapped[AnimeComment] = relationship()
 
 
+class CommentLike(Base):
+    __tablename__ = "comment_likes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    comment_id: Mapped[int] = mapped_column(ForeignKey("anime_comments.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ReplyLike(Base):
+    __tablename__ = "reply_likes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reply_id: Mapped[int] = mapped_column(ForeignKey("comment_replies.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
 class WatchItem(Base):
     __tablename__ = "watch_items"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -280,6 +296,15 @@ def admin_user(user: User = Depends(current_user)) -> User:
     return user
 
 
+def optional_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Optional[User]:
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username = payload.get("sub")
+    except JWTError:
+        return None
+    return db.query(User).filter(User.username == username).first()
+
+
 FOREIGN_TEXT_RE = re.compile(r"[\u3040-\u30ff\uac00-\ud7af]|[A-Za-z]{12,}")
 TRANSLATION_CACHE = {}
 SENSITIVE_WORDS = [
@@ -400,20 +425,30 @@ def user_payload(user: User):
     }
 
 
-def comment_payload(comment: AnimeComment):
+def comment_payload(comment: AnimeComment, user: Optional[User] = None, db: Optional[Session] = None):
     replies = sorted(comment.replies, key=lambda x: x.created_at)
+    likes_count = db.query(func.count(CommentLike.id)).filter(CommentLike.comment_id == comment.id).scalar() if db else 0
+    liked_by_me = False
+    if user and db:
+        liked_by_me = db.query(CommentLike).filter(CommentLike.comment_id == comment.id, CommentLike.user_id == user.id).first() is not None
     return {
         "id": comment.id,
         "user": comment.user.nickname,
         "avatar_url": comment.user.avatar_url or "",
         "comment": comment.comment,
         "created_at": comment.created_at.isoformat(),
-        "replies": [reply_payload(x) for x in replies],
+        "likes": int(likes_count or 0),
+        "liked_by_me": liked_by_me,
+        "replies": [reply_payload(x, user=user, db=db) for x in replies],
     }
 
 
-def reply_payload(reply: CommentReply):
-    return {"id": reply.id, "user": reply.user.nickname, "avatar_url": reply.user.avatar_url or "", "content": reply.content, "created_at": reply.created_at.isoformat()}
+def reply_payload(reply: CommentReply, user: Optional[User] = None, db: Optional[Session] = None):
+    likes_count = db.query(func.count(ReplyLike.id)).filter(ReplyLike.reply_id == reply.id).scalar() if db else 0
+    liked_by_me = False
+    if user and db:
+        liked_by_me = db.query(ReplyLike).filter(ReplyLike.reply_id == reply.id, ReplyLike.user_id == user.id).first() is not None
+    return {"id": reply.id, "user": reply.user.nickname, "avatar_url": reply.user.avatar_url or "", "content": reply.content, "created_at": reply.created_at.isoformat(), "likes": int(likes_count or 0), "liked_by_me": liked_by_me}
 
 
 def log_action(db: Session, request: Request, actor: str, action: str, user_id: Optional[int] = None, code: int = 200):
@@ -655,7 +690,7 @@ def list_animes(q: str = "", tag: str = "", year: Optional[int] = None, min_scor
 
 
 @app.get("/api/animes/{anime_id}")
-def anime_detail(anime_id: int, request: Request, db: Session = Depends(get_db)):
+def anime_detail(anime_id: int, request: Request, user: Optional[User] = Depends(optional_user), db: Session = Depends(get_db)):
     anime = db.get(Anime, anime_id)
     if not anime:
         raise HTTPException(status_code=404, detail="动漫不存在")
@@ -663,8 +698,8 @@ def anime_detail(anime_id: int, request: Request, db: Session = Depends(get_db))
     db.commit()
     comments = db.query(AnimeComment).filter(AnimeComment.anime_id == anime_id).order_by(AnimeComment.created_at.desc()).limit(50).all()
     ratings = db.query(func.avg(Rating.score), func.count(Rating.id)).filter(Rating.anime_id == anime_id).one()
-    short_comments = [comment_payload(c) for c in comments if len(c.comment.strip()) < LONG_REVIEW_MIN_LENGTH]
-    long_reviews = [comment_payload(c) for c in comments if len(c.comment.strip()) >= LONG_REVIEW_MIN_LENGTH]
+    short_comments = [comment_payload(c, user=user, db=db) for c in comments if len(c.comment.strip()) < LONG_REVIEW_MIN_LENGTH]
+    long_reviews = [comment_payload(c, user=user, db=db) for c in comments if len(c.comment.strip()) >= LONG_REVIEW_MIN_LENGTH]
     data = anime_payload(anime, include_summary=True, translate_text=False)
     data["site_score"] = round(float(ratings[0]), 1) if ratings[0] is not None else 0
     data["site_rating_count"] = int(ratings[1] or 0)
@@ -705,7 +740,55 @@ def create_comment(anime_id: int, data: CommentIn, request: Request, user: User 
     db.commit()
     db.refresh(comment)
     log_action(db, request, user.username, f"评论动漫 {anime_id}", user.id)
-    return comment_payload(comment) | {"anime": anime_payload(comment.anime)}
+    return comment_payload(comment, user=user, db=db) | {"anime": anime_payload(comment.anime)}
+
+
+@app.post("/api/comments/{comment_id}/upvote")
+def like_comment(comment_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    comment = db.get(AnimeComment, comment_id)
+    if not comment:
+        raise HTTPException(status_code=404, detail="评论不存在")
+    existing = db.query(CommentLike).filter(CommentLike.comment_id == comment_id, CommentLike.user_id == user.id).first()
+    if not existing:
+        db.add(CommentLike(user_id=user.id, comment_id=comment_id))
+        db.commit()
+    return comment_payload(comment, user=user, db=db)
+
+
+@app.delete("/api/comments/{comment_id}/upvote")
+def unlike_comment(comment_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    comment = db.get(AnimeComment, comment_id)
+    if not comment:
+        raise HTTPException(status_code=404, detail="评论不存在")
+    existing = db.query(CommentLike).filter(CommentLike.comment_id == comment_id, CommentLike.user_id == user.id).first()
+    if existing:
+        db.delete(existing)
+        db.commit()
+    return comment_payload(comment, user=user, db=db)
+
+
+@app.post("/api/comments/replies/{reply_id}/upvote")
+def like_reply(reply_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reply = db.get(CommentReply, reply_id)
+    if not reply:
+        raise HTTPException(status_code=404, detail="回复不存在")
+    existing = db.query(ReplyLike).filter(ReplyLike.reply_id == reply_id, ReplyLike.user_id == user.id).first()
+    if not existing:
+        db.add(ReplyLike(user_id=user.id, reply_id=reply_id))
+        db.commit()
+    return reply_payload(reply, user=user, db=db)
+
+
+@app.delete("/api/comments/replies/{reply_id}/upvote")
+def unlike_reply(reply_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reply = db.get(CommentReply, reply_id)
+    if not reply:
+        raise HTTPException(status_code=404, detail="回复不存在")
+    existing = db.query(ReplyLike).filter(ReplyLike.reply_id == reply_id, ReplyLike.user_id == user.id).first()
+    if existing:
+        db.delete(existing)
+        db.commit()
+    return reply_payload(reply, user=user, db=db)
 
 
 @app.post("/api/comments/{comment_id}/replies")

@@ -284,14 +284,24 @@
               <div class="comment-bili-text">{{ c.comment }}</div>
               <div class="comment-bili-footer">{{ formatDate(c.created_at) }}</div>
               <div class="comment-reply-action">
+                <button :class="{active: c.liked_by_me}" @click="toggleLikeComment(c.id, c.liked_by_me)">
+                  <span class="like-icon">{{ c.liked_by_me ? '❤️' : '🤍' }}</span> {{ c.likes || 0 }}
+                </button>
                 <button @click="toggleReplyBox(c.id)">回复 {{ c.replies?.length || 0 }}</button>
               </div>
               <div v-if="state.openReplyBoxes[c.id]" class="reply-list">
                 <div v-for="r in c.replies" :key="r.id || r.created_at" class="reply-item">
                   <img v-if="r.avatar_url" :src="coverSrc(r.avatar_url)" :alt="r.user" @error="useFallbackCover">
                   <span v-else class="reply-avatar">{{ (r.user || 'U').slice(0,1).toUpperCase() }}</span>
-                  <div><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
-                  <button v-if="canDeleteReply(r)" class="reply-delete" @click="deleteReply(r.id)">删除</button>
+                  <div class="reply-body">
+                    <div class="reply-main"><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
+                    <div class="reply-actions">
+                      <button :class="{active: r.liked_by_me}" @click="toggleLikeReply(r.id, r.liked_by_me)">
+                        <span class="like-icon">{{ r.liked_by_me ? '❤️' : '🤍' }}</span> {{ r.likes || 0 }}
+                      </button>
+                      <button v-if="canDeleteReply(r)" class="reply-delete" @click="deleteReply(r.id)">删除</button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div v-if="state.user && state.openReplyBoxes[c.id]" class="reply-box">
@@ -315,14 +325,24 @@
             </div>
             <p>{{ c.comment }}</p>
             <div class="comment-reply-action">
+              <button :class="{active: c.liked_by_me}" @click="toggleLikeComment(c.id, c.liked_by_me)">
+                <span class="like-icon">{{ c.liked_by_me ? '❤️' : '🤍' }}</span> {{ c.likes || 0 }}
+              </button>
               <button @click="toggleReplyBox(c.id)">回复 {{ c.replies?.length || 0 }}</button>
             </div>
             <div v-if="state.openReplyBoxes[c.id]" class="reply-list">
               <div v-for="r in c.replies" :key="r.id || r.created_at" class="reply-item">
                 <img v-if="r.avatar_url" :src="coverSrc(r.avatar_url)" :alt="r.user" @error="useFallbackCover">
                 <span v-else class="reply-avatar">{{ (r.user || 'U').slice(0,1).toUpperCase() }}</span>
-                <div><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
-                <button v-if="canDeleteReply(r)" class="reply-delete" @click="deleteReply(r.id)">删除</button>
+                <div class="reply-body">
+                  <div class="reply-main"><b>{{ r.user }}</b><p>{{ r.content }}</p><small>{{ formatDate(r.created_at) }}</small></div>
+                  <div class="reply-actions">
+                    <button :class="{active: r.liked_by_me}" @click="toggleLikeReply(r.id, r.liked_by_me)">
+                      <span class="like-icon">{{ r.liked_by_me ? '❤️' : '🤍' }}</span> {{ r.likes || 0 }}
+                    </button>
+                    <button v-if="canDeleteReply(r)" class="reply-delete" @click="deleteReply(r.id)">删除</button>
+                  </div>
+                </div>
               </div>
             </div>
             <div v-if="state.user && state.openReplyBoxes[c.id]" class="reply-box">
@@ -654,6 +674,30 @@ function openRatingEdit() { if (!state.user) { openAuth('login'); return } state
 async function submitRating() { try { await request(`/animes/${state.selected.id}/rating`, { method: 'POST', body: JSON.stringify(state.rating) }); closeModal(); flash('评分/评论成功'); await loadCommentRecords(); await loadRecommendations(); await openDetail(state.selected.id); state.rating.comment = ''; state.rating.long_comment = '' } catch (e) { fail(e) } }
 async function submitReply(commentId) { const content = (state.replyDrafts[commentId] || '').trim(); if (!content) return fail(new Error('请输入回复内容')); try { await request(`/comments/${commentId}/replies`, { method: 'POST', body: JSON.stringify({ content }) }); state.replyDrafts[commentId] = ''; state.openReplyBoxes[commentId] = true; flash('回复成功'); if (state.selected) await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function deleteReply(replyId) { try { await request(`/comments/replies/${replyId}`, { method: 'DELETE' }); flash('回复已删除'); if (state.selected) await openDetail(state.selected.id) } catch (e) { fail(e) } }
+async function toggleLikeComment(commentId, liked) { if (!state.user) { openAuth('login'); return } try { const method = liked ? 'DELETE' : 'POST'; const updated = await request(`/comments/${commentId}/upvote`, { method }); await refreshCommentInPlace(commentId, updated); flash(liked ? '已取消点赞' : '点赞成功') } catch (e) { fail(e) } }
+async function toggleLikeReply(replyId, liked) { if (!state.user) { openAuth('login'); return } try { const method = liked ? 'DELETE' : 'POST'; const updated = await request(`/comments/replies/${replyId}/upvote`, { method }); await refreshReplyInPlace(replyId, updated); flash(liked ? '已取消点赞' : '点赞成功') } catch (e) { fail(e) } }
+async function refreshCommentInPlace(commentId, updated) {
+  if (!state.selected) return;
+  const lists = ['short_comments', 'long_reviews'];
+  for (const key of lists) {
+    const arr = state.selected[key];
+    if (!arr) continue;
+    const idx = arr.findIndex(c => c.id === commentId);
+    if (idx >= 0) { arr[idx] = { ...arr[idx], ...updated }; break; }
+  }
+}
+async function refreshReplyInPlace(replyId, updated) {
+  if (!state.selected) return;
+  const lists = ['short_comments', 'long_reviews'];
+  for (const key of lists) {
+    const arr = state.selected[key];
+    if (!arr) continue;
+    for (const c of arr) {
+      const ridx = c.replies?.findIndex(r => r.id === replyId);
+      if (ridx >= 0) { c.replies[ridx] = { ...c.replies[ridx], ...updated }; return; }
+    }
+  }
+}
 async function updateWatch() { try { await request(`/watchlist/${state.selected.id}`, { method: 'PUT', body: JSON.stringify(state.watch) }); closeModal(); flash('追番进度已更新'); await loadWatchlist(); await openDetail(state.selected.id) } catch (e) { fail(e) } }
 async function deleteWatch(animeId) { if (!confirm('确定要删除这部追番记录吗？')) return; try { await request(`/watchlist/${animeId}`, { method: 'DELETE' }); state.watchlist = state.watchlist.filter(x => x.anime.id !== animeId); flash('追番已删除') } catch (e) { fail(e) } }
 async function loadWatchlist() { if (state.user) state.watchlist = (await request('/watchlist')).map(x => ({ ...x, anime: localizeAnime(x.anime) })) }

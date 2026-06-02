@@ -1168,6 +1168,9 @@ main {
 }
 .comment-reply-action {
   margin-top: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 .comment-reply-action button {
   padding: 7px 13px;
@@ -1176,11 +1179,19 @@ main {
   color: var(--ink-2);
   border: 1px solid var(--line);
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .comment-reply-action button:hover {
   background: var(--ink);
   color: #fff;
 }
+.comment-reply-action button.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.like-icon { font-size: 14px; }
 .reply-list {
   margin-top: 16px;
   padding: 16px;
@@ -1225,6 +1236,38 @@ main {
 }
 .reply-item small {
   color: var(--muted-2);
+}
+.reply-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.reply-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.reply-actions button {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.reply-actions button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.reply-actions button.active {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .reply-box {
   margin-top: 16px;
