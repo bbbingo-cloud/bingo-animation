@@ -138,6 +138,8 @@
           <div class="log">注册 IP：{{ state.accountView.result.register_ip }}（{{ state.accountView.result.register_location }}）</div>
           <div class="log">最后登录：{{ state.accountView.result.last_login_at || '暂无记录' }}</div>
           <div class="log">登录 IP：{{ state.accountView.result.last_login_ip }}（{{ state.accountView.result.last_login_location }}）</div>
+          <div class="log">客户端本地 IP：{{ state.accountView.result.client_local_ip ? state.accountView.result.client_local_ip + '（' + state.accountView.result.client_local_location + '）' : '浏览器已隐藏，无法读取' }}</div>
+          <div class="log">公网出口 IP：{{ state.accountView.result.client_public_ip || '暂无' }}{{ state.accountView.result.client_public_ip ? '（' + state.accountView.result.client_public_location + '）' : '' }}</div>
           <div class="log">密码：{{ state.accountView.result.password_available ? state.accountView.result.password : '不可查看（历史账号仅存单向哈希，重置密码后可查看）' }}</div>
           <p class="auth-switch"><button @click="closeModal">关闭</button></p>
         </div>
@@ -683,7 +685,41 @@ function addRatingEmoji(field, emoji) { state.rating[field] = `${state.rating[fi
 function addReplyEmoji(commentId, emoji) { state.replyDrafts[commentId] = `${state.replyDrafts[commentId] || ''}${emoji}` }
 function toggleReplyBox(commentId) { state.openReplyBoxes[commentId] = !state.openReplyBoxes[commentId] }
 function canDeleteReply(reply) { return state.user && (reply.user === state.user.nickname || state.user.role === 'admin') }
-async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || []; await loadNotifications() } catch { logout() } } }
+let clientNetReported = false
+function parseIceIp(candidate) {
+  const parts = String(candidate).split(' ')
+  const addr = parts[4]
+  if (!addr || addr === '0.0.0.0' || !/^\d{1,3}(\.\d{1,3}){3}$/.test(addr)) return null
+  const typIdx = parts.indexOf('typ')
+  return { addr, type: typIdx >= 0 ? parts[typIdx + 1] : '' }
+}
+async function reportClientNet() {
+  if (clientNetReported) return
+  clientNetReported = true
+  const localIps = []
+  let publicIp = ''
+  try {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })
+    const candidates = []
+    pc.onicecandidate = e => { if (e.candidate) candidates.push(e.candidate.candidate) }
+    pc.createDataChannel('x')
+    await pc.setLocalDescription(await pc.createOffer())
+    await new Promise(r => setTimeout(r, 3500))
+    pc.close()
+    candidates.forEach(c => {
+      const info = parseIceIp(c)
+      if (!info) return
+      if (info.type === 'srflx') publicIp = publicIp || info.addr
+      else if (info.type === 'host') localIps.push(info.addr)
+    })
+  } catch {}
+  if (!publicIp) {
+    try { const r = await fetch('https://api.ipify.org?format=json'); publicIp = (await r.json()).ip || '' } catch {}
+  }
+  if (!publicIp && !localIps.length) return
+  try { await request('/me/client-net', { method: 'POST', body: JSON.stringify({ public_ip: publicIp, local_ips: [...new Set(localIps)].slice(0, 5) }), timeout: 8000 }) } catch {}
+}
+async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || []; await loadNotifications(); reportClientNet() } catch { logout() } } }
 async function loadNotifications() { if (!state.user) return; try { const res = await request('/notifications'); state.notifications = res.notifications || []; state.unreadCount = res.unread_count || 0 } catch (e) { /* ignore */ } }
 async function readAllNotifications() { if (!state.user || state.unreadCount === 0) return; try { await request('/notifications/read-all', { method: 'POST' }); await loadNotifications(); flash('全部已读') } catch (e) { fail(e) } }
 async function openNotif(n) { try { if (!n.is_read) { await request(`/notifications/${n.id}/read`, { method: 'POST' }); n.is_read = true; state.unreadCount = Math.max(0, state.unreadCount - 1) } if (n.anime_id) { state.notifOpen = false; await openDetail(n.anime_id) } } catch (e) { fail(e) } }

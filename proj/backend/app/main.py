@@ -60,6 +60,10 @@ class User(Base):
     register_ip: Mapped[str] = mapped_column(String(64), default="")
     last_login_ip: Mapped[str] = mapped_column(String(64), default="")
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # 客户端通过 WebRTC 自报的网络信息（浏览器能暴露时才有本地 IP）
+    client_local_ip: Mapped[str] = mapped_column(String(64), default="")
+    client_public_ip: Mapped[str] = mapped_column(String(64), default="")
+    client_net_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     role: Mapped[str] = mapped_column(String(32), default="user")
     interests: Mapped[str] = mapped_column(String(256), default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -261,6 +265,11 @@ class AdminUserUpdateIn(BaseModel):
 
 class AdminPasswordIn(BaseModel):
     admin_password: str
+
+
+class ClientNetIn(BaseModel):
+    public_ip: str = ""
+    local_ips: list[str] = []
 
 
 class BangumiImportIn(BaseModel):
@@ -608,6 +617,12 @@ def init_db():
             db.execute(text("ALTER TABLE users ADD COLUMN last_login_ip VARCHAR(64) DEFAULT ''"))
         if "last_login_at" not in user_columns:
             db.execute(text("ALTER TABLE users ADD COLUMN last_login_at DATETIME"))
+        if "client_local_ip" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN client_local_ip VARCHAR(64) DEFAULT ''"))
+        if "client_public_ip" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN client_public_ip VARCHAR(64) DEFAULT ''"))
+        if "client_net_at" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN client_net_at DATETIME"))
         anime_columns = [row[1] for row in db.execute(text("PRAGMA table_info(animes)")).all()]
         if "play_url" not in anime_columns:
             db.execute(text("ALTER TABLE animes ADD COLUMN play_url VARCHAR(512) DEFAULT ''"))
@@ -714,6 +729,33 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
     return user_payload(user)
+
+
+@app.post("/api/me/client-net")
+def report_client_net(data: ClientNetIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """客户端自报本地/公网 IP（浏览器 WebRTC 能获取时）。"""
+    def normalize(value: str) -> str:
+        try:
+            return str(ipaddress.ip_address(value.strip()))
+        except ValueError:
+            return ""
+
+    public_ip = normalize(data.public_ip) if data.public_ip else ""
+    if public_ip:
+        addr = ipaddress.ip_address(public_ip)
+        if addr.is_private or addr.is_loopback or addr.is_link_local:
+            public_ip = ""
+    local_ip = ""
+    for item in data.local_ips[:5]:
+        candidate = normalize(item)
+        if candidate:
+            local_ip = candidate
+            break
+    user.client_public_ip = public_ip
+    user.client_local_ip = local_ip
+    user.client_net_at = datetime.utcnow()
+    db.commit()
+    return {"message": "ok"}
 
 
 @app.put("/api/me/profile")
@@ -1320,6 +1362,11 @@ def admin_view_account(user_id: int, data: AdminPasswordIn, request: Request, ad
         "last_login_ip": last_ip or "暂无",
         "last_login_location": ip_location(last_ip) if last_ip else "暂无",
         "last_login_at": bj_time(user.last_login_at) if user.last_login_at else None,
+        "client_local_ip": user.client_local_ip or "",
+        "client_local_location": ip_location(user.client_local_ip) if user.client_local_ip else "",
+        "client_public_ip": user.client_public_ip or "",
+        "client_public_location": ip_location(user.client_public_ip) if user.client_public_ip else "",
+        "client_net_at": bj_time(user.client_net_at) if user.client_net_at else None,
         "password": plain_password,
         "password_available": plain_password is not None,
     }
