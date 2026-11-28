@@ -42,7 +42,7 @@
             </div>
           </div>
           <button class="user-trigger" @click="state.userMenuOpen = !state.userMenuOpen" @touchend.prevent="state.userMenuOpen = !state.userMenuOpen">
-            <span class="avatar"><img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
+            <span class="avatar"><img v-if="state.user.avatar_url && !state.brokenImages[state.user.avatar_url]" :src="state.user.avatar_url" alt="" @error="state.brokenImages[state.user.avatar_url] = true"><span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0, 1).toUpperCase() }}</span></span>
             <span>{{ state.user.nickname }}</span>
           </button>
           <div class="user-dropdown" :class="{ open: state.userMenuOpen }">
@@ -175,9 +175,9 @@
     </main>
     <main v-else-if="state.view === 'userCenter' && state.user" key="userCenter" class="user-center">
       <div class="panel profile-hero">
-        <div v-if="state.user.avatar_url" class="profile-hero-bg" :style="{ backgroundImage: `url(${state.user.avatar_url})` }"></div>
+        <div v-if="state.user.avatar_url && !state.brokenImages[state.user.avatar_url]" class="profile-hero-bg" :style="{ backgroundImage: `url(${state.user.avatar_url})` }"></div>
         <div class="profile-avatar hero-avatar">
-          <img v-if="state.user.avatar_url" :src="state.user.avatar_url" alt="头像">
+          <img v-if="state.user.avatar_url && !state.brokenImages[state.user.avatar_url]" :src="state.user.avatar_url" alt="" @error="state.brokenImages[state.user.avatar_url] = true">
           <span v-else>{{ (state.user.nickname || state.user.username || 'U').slice(0,1).toUpperCase() }}</span>
         </div>
         <h2 class="profile-hero-name">{{ state.user.nickname }}</h2>
@@ -584,7 +584,7 @@ async function request(path, options = {}) {
 const userMenuRef = ref(null)
 
 const state = reactive({
-  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', reviewTab: 'short', ratingTab: 'short', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '',
+  view: 'home', modal: '', authMode: 'login', userMenuOpen: false, userPanel: 'overview', reviewTab: 'short', ratingTab: 'short', searching: false, recommendationRefreshing: false, similarRefreshing: false, similarLoading: false, filtersOpen: false, user: null, token: localStorage.getItem('token'), error: '', notice: '', brokenImages: {},
   theme: 'system',
   login: { username: '', password: '' }, register: { username: '', password: '', nickname: '', interests: [] },
   loginCaptcha: { code: '', image: '', answer: '' }, registerCaptcha: { code: '', image: '', answer: '' }, adminLoginCaptcha: { code: '', image: '', answer: '' },
