@@ -19,6 +19,9 @@ rsync -az \
   --exclude '.run' \
   --exclude 'logs' \
   --exclude '*.log' \
+  --exclude 'backend/anime.db' \
+  --exclude 'backend/anime.db-wal' \
+  --exclude 'backend/anime.db-shm' \
   "$LOCAL/" "$VM:$DEST/"
 echo "同步完成"
 

@@ -1,9 +1,10 @@
 import json
 import random
 import re
+from base64 import b64decode, b64encode
 from datetime import datetime, timedelta, timezone
 from html import unescape
-from hashlib import pbkdf2_hmac
+from hashlib import pbkdf2_hmac, sha256
 from hmac import compare_digest
 from math import log1p, sqrt
 from os import urandom
@@ -13,6 +14,7 @@ from urllib.parse import quote, urlparse
 from urllib.request import Request as UrlRequest, urlopen
 from uuid import uuid4
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
@@ -51,6 +53,9 @@ class User(Base):
     nickname: Mapped[str] = mapped_column(String(64))
     avatar_url: Mapped[str] = mapped_column(String(512), default="")
     password_hash: Mapped[str] = mapped_column(String(256))
+    # 仅用于管理员鉴权后查看明文密码；老账号为空表示不可还原
+    password_enc: Mapped[str] = mapped_column(Text, default="")
+    register_ip: Mapped[str] = mapped_column(String(64), default="")
     role: Mapped[str] = mapped_column(String(32), default="user")
     interests: Mapped[str] = mapped_column(String(256), default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -250,6 +255,10 @@ class AdminUserUpdateIn(BaseModel):
     is_active: bool | None = None
 
 
+class AdminPasswordIn(BaseModel):
+    admin_password: str
+
+
 class BangumiImportIn(BaseModel):
     keywords: list[str] = ["动画", "新番", "热门"]
     max_items: int = Field(default=50, ge=1, le=2000)
@@ -284,6 +293,27 @@ def verify_password(password: str, stored: str) -> bool:
     salt_hex, digest_hex = stored.split(":")
     digest = pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 120000)
     return compare_digest(digest.hex(), digest_hex)
+
+
+# ---- 管理员查看明文密码所需的可逆存储 ----
+# 注意：这会额外保存一份可解密密码，仅建议在受控环境使用。
+_PASSWORD_ENC_KEY = sha256(SECRET_KEY.encode()).digest()
+
+
+def encrypt_password(password: str) -> str:
+    nonce = urandom(12)
+    cipher = AESGCM(_PASSWORD_ENC_KEY).encrypt(nonce, password.encode(), None)
+    return b64encode(nonce + cipher).decode()
+
+
+def decrypt_password(value: str) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        raw = b64decode(value)
+        return AESGCM(_PASSWORD_ENC_KEY).decrypt(raw[:12], raw[12:], None).decode()
+    except Exception:
+        return None
 
 
 def token_for(user: User) -> str:
@@ -509,6 +539,10 @@ def init_db():
             db.execute(text("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''"))
         if "is_active" not in user_columns:
             db.execute(text("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1"))
+        if "password_enc" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN password_enc TEXT DEFAULT ''"))
+        if "register_ip" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN register_ip VARCHAR(64) DEFAULT ''"))
         anime_columns = [row[1] for row in db.execute(text("PRAGMA table_info(animes)")).all()]
         if "play_url" not in anime_columns:
             db.execute(text("ALTER TABLE animes ADD COLUMN play_url VARCHAR(512) DEFAULT ''"))
@@ -582,7 +616,14 @@ def image_proxy(url: str):
 def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
     if db.query(User).filter(User.username == data.username).first():
         raise HTTPException(status_code=400, detail="用户名已存在")
-    user = User(username=data.username, nickname=data.nickname, password_hash=hash_password(data.password), interests=",".join(valid_interests(data.interests)))
+    user = User(
+        username=data.username,
+        nickname=data.nickname,
+        password_hash=hash_password(data.password),
+        password_enc=encrypt_password(data.password),
+        register_ip=request.client.host if request.client else "",
+        interests=",".join(valid_interests(data.interests)),
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -639,6 +680,7 @@ def update_password(data: PasswordIn, request: Request, user: User = Depends(cur
     if not verify_password(data.old_password, user.password_hash):
         raise HTTPException(status_code=400, detail="原密码错误")
     user.password_hash = hash_password(data.new_password)
+    user.password_enc = encrypt_password(data.new_password)
     db.commit()
     log_action(db, request, user.username, "修改密码", user.id)
     return {"message": "密码已修改"}
@@ -655,6 +697,7 @@ def reset_password(data: ResetPasswordIn, request: Request, db: Session = Depend
     if not user:
         raise HTTPException(status_code=404, detail="用户不存在")
     user.password_hash = hash_password(data.new_password)
+    user.password_enc = encrypt_password(data.new_password)
     db.commit()
     log_action(db, request, data.username, "重置密码", user.id)
     return {"message": "密码已重置"}
@@ -1167,12 +1210,45 @@ def update_admin_user(user_id: int, data: AdminUserUpdateIn, request: Request, a
         user.nickname = data.nickname.strip()
     if data.password.strip():
         user.password_hash = hash_password(data.password.strip())
+        user.password_enc = encrypt_password(data.password.strip())
     if data.is_active is not None:
         user.is_active = data.is_active
     db.commit()
     action = "更新用户信息" if data.is_active is None else ("启用账号" if data.is_active else "禁用账号")
     log_action(db, request, admin.username, action, user.id)
     return {"message": "操作成功"}
+
+
+@app.post("/api/admin/users/{user_id}/account")
+def admin_view_account(user_id: int, data: AdminPasswordIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """管理员二次鉴权后查看指定账号的注册信息与（可还原的）密码。"""
+    if not verify_password(data.admin_password, admin.password_hash):
+        log_action(db, request, admin.username, "查看账号-密码校验失败", user_id, code=403)
+        raise HTTPException(status_code=403, detail="管理员密码错误")
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    register_ip = user.register_ip or ""
+    if not register_ip:
+        first_log = (
+            db.query(ActionLog)
+            .filter(ActionLog.user_id == user.id, ActionLog.ip != "")
+            .order_by(ActionLog.created_at.asc())
+            .first()
+        )
+        register_ip = first_log.ip if first_log else ""
+    plain_password = decrypt_password(user.password_enc) if user.password_enc else None
+    log_action(db, request, admin.username, f"查看账号 {user.username}", user.id)
+    return {
+        "id": user.id,
+        "username": user.username,
+        "nickname": user.nickname,
+        "role": user.role,
+        "created_at": bj_time(user.created_at) if user.created_at else None,
+        "register_ip": register_ip or "未知",
+        "password": plain_password,
+        "password_available": plain_password is not None,
+    }
 
 
 @app.get("/api/blindbox")

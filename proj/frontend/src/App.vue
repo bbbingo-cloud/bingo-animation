@@ -120,6 +120,28 @@
       </section>
     </div>
 
+    <div v-if="state.modal === 'accountView'" class="modal-mask" @click.self="closeModal">
+      <section class="panel modal-card auth-card admin-card" @keydown.enter.prevent="submitAccountView">
+        <button class="modal-close" @click="closeModal">×</button>
+        <div class="admin-login-badge"><span class="msi">shield</span>敏感信息查看</div>
+        <h2>查看账户信息</h2>
+        <template v-if="!state.accountView.result">
+          <p class="auth-switch">目标账号：<b>{{ state.accountView.target?.username }}</b></p>
+          <p class="auth-switch">请输入你当前登录管理员账号的密码进行二次验证</p>
+          <input v-model="state.accountView.admin_password" type="password" placeholder="当前管理员密码">
+          <button class="primary admin-primary-btn" @click="submitAccountView">验证并查看</button>
+        </template>
+        <div v-else>
+          <div class="log">账号：{{ state.accountView.result.username }}</div>
+          <div class="log">昵称：{{ state.accountView.result.nickname }}</div>
+          <div class="log">注册时间：{{ state.accountView.result.created_at || '未知' }}</div>
+          <div class="log">注册 IP：{{ state.accountView.result.register_ip }}</div>
+          <div class="log">密码：{{ state.accountView.result.password_available ? state.accountView.result.password : '不可查看（历史账号仅存单向哈希，重置密码后可查看）' }}</div>
+          <p class="auth-switch"><button @click="closeModal">关闭</button></p>
+        </div>
+      </section>
+    </div>
+
     <Transition name="view-fade" mode="out-in">
     <main v-if="state.view === 'home'" key="home">
       <section class="home-columns" :class="{ 'guest-home': !state.user }">
@@ -517,7 +539,7 @@
           </div>
           <div v-if="state.adminTab === 'users'" class="panel">
             <h2>用户管理</h2>
-            <table><tbody><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th>操作</th></tr><tr v-for="u in state.adminUsers" :key="u.id"><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.nickname }}</td><td>{{ u.role }}</td><td><span :class="u.is_active ? 'status-active' : 'status-inactive'">{{ u.is_active ? '正常' : '已禁用' }}</span></td><td><button :class="u.is_active ? 'danger' : 'primary'" @click="toggleUserActive(u)">{{ u.is_active ? '禁止登录' : '允许登录' }}</button><button v-if="state.userResetForm.id !== u.id" @click="state.userResetForm = { id: u.id, password: '' }">重置密码</button><template v-else><input v-model="state.userResetForm.password" placeholder="新密码（至少6位）" type="password"><button class="primary" @click="resetUserPassword(u)">确认</button><button @click="state.userResetForm = { id: null, password: '' }">取消</button></template></td></tr></tbody></table>
+            <table><tbody><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th>操作</th></tr><tr v-for="u in state.adminUsers" :key="u.id"><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.nickname }}</td><td>{{ u.role }}</td><td><span :class="u.is_active ? 'status-active' : 'status-inactive'">{{ u.is_active ? '正常' : '已禁用' }}</span></td><td><button :class="u.is_active ? 'danger' : 'primary'" @click="toggleUserActive(u)">{{ u.is_active ? '禁止登录' : '允许登录' }}</button><button v-if="state.userResetForm.id !== u.id" @click="state.userResetForm = { id: u.id, password: '' }">重置密码</button><template v-else><input v-model="state.userResetForm.password" placeholder="新密码（至少6位）" type="password"><button class="primary" @click="resetUserPassword(u)">确认</button><button @click="state.userResetForm = { id: null, password: '' }">取消</button></template><button @click="openAccountView(u)">查看账户</button></td></tr></tbody></table>
           </div>
         </div>
       </div>
@@ -592,7 +614,7 @@ const state = reactive({
   filters: { q: '', tag: '', year: '', min_score: '', status_text: '' },
   animes: [], animePage: 1, animeTotalPages: 1, recommendations: [], selected: null, similar: [], watchlist: [], commentRecords: [], replyDrafts: {}, openReplyBoxes: {}, notifications: [], unreadCount: 0, notifOpen: false,
   rating: { score: 10, comment: '', long_comment: '' }, watch: { state: '想看', progress: 0 },
-  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, loginForgotPw: { username1: '', username2: '', new_password: '' },
+  profile: { nickname: '', avatar_url: '' }, password: { old_password: '', new_password: '' }, forgotPw: { username1: '', username2: '', new_password: '' }, adminLogin: { username: '', password: '' }, accountView: { target: null, admin_password: '', result: null }, loginForgotPw: { username1: '', username2: '', new_password: '' },
   dashboard: null, settings: null, logs: [], adminAnimes: [], adminContentExpanded: false, adminLogExpanded: false, adminUserExpanded: false, adminUsers: [], userResetForm: { id: null, password: '' }, adminSettingsExpanded: false, adminCreateExpanded: false, adminBangumiExpanded: false, adminTab: 'settings',
   bangumi: { keywords: '动画,新番,热门', max_items: 50, page_size: 20, sleep_seconds: 1, result: '' },
   blindboxResult: null, blindboxLoading: false,
@@ -670,6 +692,8 @@ function closeModal() { state.modal = '' }
 function openAuth(mode = 'login') { state.authMode = mode; state.modal = 'auth'; refreshCaptcha(mode) }
 async function login() { if (!verifyCaptcha('login')) return; try { const data = await request('/auth/login', { method: 'POST', body: JSON.stringify(state.login) }); if (data.user.role === 'admin') { refreshCaptcha('login'); fail(new Error('管理员请使用管理员入口登录')); return } localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; state.register.interests = data.user.interests || []; closeModal(); flash('登录成功'); await loadAll() } catch (e) { refreshCaptcha('login'); fail(e) } }
 function openAdminLogin() { state.modal = 'adminLogin'; refreshCaptcha('adminLogin'); state.adminLogin.username = ''; state.adminLogin.password = '' }
+function openAccountView(u) { state.accountView = { target: u, admin_password: '', result: null }; state.modal = 'accountView' }
+async function submitAccountView() { const target = state.accountView.target; if (!target || state.accountView.result) return; if (!state.accountView.admin_password) { fail(new Error('请输入当前管理员密码')); return } try { state.accountView.result = await request(`/admin/users/${target.id}/account`, { method: 'POST', body: JSON.stringify({ admin_password: state.accountView.admin_password }) }); state.accountView.admin_password = '' } catch (e) { fail(e) } }
 async function adminLoginFn() { if (!verifyCaptcha('adminLogin')) return; try { const data = await request('/auth/login', { method: 'POST', body: JSON.stringify(state.adminLogin) }); if (data.user.role !== 'admin') { refreshCaptcha('adminLogin'); fail(new Error('该账号不是管理员，请使用普通登录')); return } localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; state.register.interests = data.user.interests || []; closeModal(); flash('管理员登录成功'); state.view = 'admin'; await loadAll() } catch (e) { refreshCaptcha('adminLogin'); fail(e) } }
 async function loginForgotPassword() { if (!state.loginForgotPw.username1) { fail(new Error('请输入账号')); return } if (state.loginForgotPw.username1 !== state.loginForgotPw.username2) { fail(new Error('两次账号输入不一致')); return } if ((state.loginForgotPw.new_password || '').length < 6) { fail(new Error('新密码至少6位')); return } try { await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ username: state.loginForgotPw.username1, new_password: state.loginForgotPw.new_password }) }); flash('密码已重置，请重新登录'); state.authMode = 'login'; state.loginForgotPw.username1 = ''; state.loginForgotPw.username2 = ''; state.loginForgotPw.new_password = '' } catch (e) { fail(e) } }
 async function register() { if (!verifyCaptcha('register')) return; try { const data = await request('/auth/register', { method: 'POST', body: JSON.stringify(state.register) }); localStorage.setItem('token', data.token); state.token = data.token; state.user = data.user; closeModal(); flash('注册成功'); await loadAll() } catch (e) { refreshCaptcha('register'); fail(e) } }
