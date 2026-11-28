@@ -1,6 +1,8 @@
+import ipaddress
 import json
 import random
 import re
+import time
 from base64 import b64decode, b64encode
 from datetime import datetime, timedelta, timezone
 from html import unescape
@@ -56,6 +58,8 @@ class User(Base):
     # 仅用于管理员鉴权后查看明文密码；老账号为空表示不可还原
     password_enc: Mapped[str] = mapped_column(Text, default="")
     register_ip: Mapped[str] = mapped_column(String(64), default="")
+    last_login_ip: Mapped[str] = mapped_column(String(64), default="")
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     role: Mapped[str] = mapped_column(String(32), default="user")
     interests: Mapped[str] = mapped_column(String(256), default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -316,6 +320,63 @@ def decrypt_password(value: str) -> Optional[str]:
         return None
 
 
+_GEO_CACHE: dict[str, tuple[float, str]] = {}
+
+
+def client_ip(request: Request) -> str:
+    """获取真实客户端 IP，优先识别反向代理头。"""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    real_ip = request.headers.get("x-real-ip", "")
+    if real_ip:
+        return real_ip.strip()
+    return request.client.host if request.client else ""
+
+
+def ip_location(ip: str) -> str:
+    """解析 IP 归属地；内网/回环地址直接标注，公网地址调用在线库（带 1 小时缓存）。"""
+    ip = (ip or "").strip()
+    if not ip:
+        return "未知"
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return "未知"
+    if addr.is_loopback:
+        return "本机回环"
+    if addr.is_private or addr.is_link_local:
+        return "内网地址（局域网）"
+    now = time.time()
+    cached = _GEO_CACHE.get(ip)
+    if cached and now - cached[0] < 3600:
+        return cached[1]
+    location = "未知"
+    try:
+        req = UrlRequest(
+            f"http://ip-api.com/json/{ip}?lang=zh-CN&fields=status,country,regionName,city,isp",
+            headers={"User-Agent": "anime-platform"},
+        )
+        data = json.loads(urlopen(req, timeout=3).read().decode("utf-8"))
+        if data.get("status") == "success":
+            parts = [data.get("country"), data.get("regionName"), data.get("city")]
+            location = " ".join(p for p in parts if p) or "未知"
+            if data.get("isp"):
+                location += f"（{data['isp']}）"
+    except Exception:
+        try:
+            req = UrlRequest(f"https://ipapi.co/{ip}/json/", headers={"User-Agent": "anime-platform"})
+            data = json.loads(urlopen(req, timeout=3).read().decode("utf-8"))
+            parts = [data.get("country_name"), data.get("region"), data.get("city")]
+            location = " ".join(p for p in parts if p) or "未知"
+            if data.get("org"):
+                location += f"（{data['org']}）"
+        except Exception:
+            location = "未知"
+    _GEO_CACHE[ip] = (now, location)
+    return location
+
+
 def token_for(user: User) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     return jwt.encode({"sub": user.username, "role": user.role, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
@@ -495,7 +556,7 @@ def reply_payload(reply: CommentReply, user: Optional[User] = None, db: Optional
 
 
 def log_action(db: Session, request: Request, actor: str, action: str, user_id: Optional[int] = None, code: int = 200):
-    db.add(ActionLog(user_id=user_id, actor=actor, action=action, ip=request.client.host if request.client else "", status_code=code))
+    db.add(ActionLog(user_id=user_id, actor=actor, action=action, ip=client_ip(request), status_code=code))
     db.commit()
 
 
@@ -543,6 +604,10 @@ def init_db():
             db.execute(text("ALTER TABLE users ADD COLUMN password_enc TEXT DEFAULT ''"))
         if "register_ip" not in user_columns:
             db.execute(text("ALTER TABLE users ADD COLUMN register_ip VARCHAR(64) DEFAULT ''"))
+        if "last_login_ip" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN last_login_ip VARCHAR(64) DEFAULT ''"))
+        if "last_login_at" not in user_columns:
+            db.execute(text("ALTER TABLE users ADD COLUMN last_login_at DATETIME"))
         anime_columns = [row[1] for row in db.execute(text("PRAGMA table_info(animes)")).all()]
         if "play_url" not in anime_columns:
             db.execute(text("ALTER TABLE animes ADD COLUMN play_url VARCHAR(512) DEFAULT ''"))
@@ -621,7 +686,7 @@ def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
         nickname=data.nickname,
         password_hash=hash_password(data.password),
         password_enc=encrypt_password(data.password),
-        register_ip=request.client.host if request.client else "",
+        register_ip=client_ip(request),
         interests=",".join(valid_interests(data.interests)),
     )
     db.add(user)
@@ -638,6 +703,10 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="账号或密码错误")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="账号已被禁用，请联系管理员")
+    user.last_login_ip = client_ip(request)
+    user.last_login_at = datetime.utcnow()
+    if not user.register_ip:
+        user.register_ip = user.last_login_ip
     log_action(db, request, user.username, "用户登录", user.id)
     return {"token": token_for(user), "user": user_payload(user)}
 
@@ -1238,6 +1307,7 @@ def admin_view_account(user_id: int, data: AdminPasswordIn, request: Request, ad
         )
         register_ip = first_log.ip if first_log else ""
     plain_password = decrypt_password(user.password_enc) if user.password_enc else None
+    last_ip = user.last_login_ip or ""
     log_action(db, request, admin.username, f"查看账号 {user.username}", user.id)
     return {
         "id": user.id,
@@ -1246,6 +1316,10 @@ def admin_view_account(user_id: int, data: AdminPasswordIn, request: Request, ad
         "role": user.role,
         "created_at": bj_time(user.created_at) if user.created_at else None,
         "register_ip": register_ip or "未知",
+        "register_location": ip_location(register_ip) if register_ip else "未知",
+        "last_login_ip": last_ip or "暂无",
+        "last_login_location": ip_location(last_ip) if last_ip else "暂无",
+        "last_login_at": bj_time(user.last_login_at) if user.last_login_at else None,
         "password": plain_password,
         "password_available": plain_password is not None,
     }

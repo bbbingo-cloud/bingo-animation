@@ -135,7 +135,9 @@
           <div class="log">账号：{{ state.accountView.result.username }}</div>
           <div class="log">昵称：{{ state.accountView.result.nickname }}</div>
           <div class="log">注册时间：{{ state.accountView.result.created_at || '未知' }}</div>
-          <div class="log">注册 IP：{{ state.accountView.result.register_ip }}</div>
+          <div class="log">注册 IP：{{ state.accountView.result.register_ip }}（{{ state.accountView.result.register_location }}）</div>
+          <div class="log">最后登录：{{ state.accountView.result.last_login_at || '暂无记录' }}</div>
+          <div class="log">登录 IP：{{ state.accountView.result.last_login_ip }}（{{ state.accountView.result.last_login_location }}）</div>
           <div class="log">密码：{{ state.accountView.result.password_available ? state.accountView.result.password : '不可查看（历史账号仅存单向哈希，重置密码后可查看）' }}</div>
           <p class="auth-switch"><button @click="closeModal">关闭</button></p>
         </div>
