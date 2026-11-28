@@ -139,7 +139,10 @@
           <div class="log">最后登录：{{ state.accountView.result.last_login_at || '暂无记录' }}</div>
           <div class="log">登录 IP：{{ state.accountView.result.last_login_ip }}（{{ state.accountView.result.last_login_location }}）</div>
           <div class="log">客户端本地 IP：{{ state.accountView.result.client_local_ip ? state.accountView.result.client_local_ip + '（' + state.accountView.result.client_local_location + '）' : '浏览器已隐藏，无法读取' }}</div>
-          <div class="log">公网出口 IP：{{ state.accountView.result.client_public_ip || '暂无' }}{{ state.accountView.result.client_public_ip ? '（' + state.accountView.result.client_public_location + '）' : '' }}</div>
+          <div class="log">公网出口 IP（HTTP/代理链路）：{{ state.accountView.result.client_public_ip || '暂无' }}{{ state.accountView.result.client_public_ip ? '（' + state.accountView.result.client_public_location + '）' : '' }}</div>
+          <div class="log">WebRTC 直连 IP：{{ state.accountView.result.client_stun_ip || '暂无' }}{{ state.accountView.result.client_stun_ip ? '（' + state.accountView.result.client_stun_location + '）' : '' }}</div>
+          <div class="log">代理检测：{{ state.accountView.result.proxy_detected ? '检测到代理 / VPN（HTTP 出口与直连 IP 不一致）' : '未检测到代理' }}</div>
+          <div v-if="state.accountView.result.proxy_detected" class="log">代理地址：{{ state.accountView.result.client_public_ip }}（{{ state.accountView.result.client_public_location }}）</div>
           <div class="log">密码：{{ state.accountView.result.password_available ? state.accountView.result.password : '不可查看（历史账号仅存单向哈希，重置密码后可查看）' }}</div>
           <p class="auth-switch"><button @click="closeModal">关闭</button></p>
         </div>
@@ -697,7 +700,7 @@ async function reportClientNet() {
   if (clientNetReported) return
   clientNetReported = true
   const localIps = []
-  let publicIp = ''
+  let stunIp = ''
   try {
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })
     const candidates = []
@@ -709,15 +712,16 @@ async function reportClientNet() {
     candidates.forEach(c => {
       const info = parseIceIp(c)
       if (!info) return
-      if (info.type === 'srflx') publicIp = publicIp || info.addr
+      if (info.type === 'srflx') stunIp = stunIp || info.addr
       else if (info.type === 'host') localIps.push(info.addr)
     })
   } catch {}
-  if (!publicIp) {
-    try { const r = await fetch('https://api.ipify.org?format=json'); publicIp = (await r.json()).ip || '' } catch {}
-  }
-  if (!publicIp && !localIps.length) return
-  try { await request('/me/client-net', { method: 'POST', body: JSON.stringify({ public_ip: publicIp, local_ips: [...new Set(localIps)].slice(0, 5) }), timeout: 8000 }) } catch {}
+  // HTTP 请求会走系统代理；WebRTC 的 STUN 通常是直连。两者不一致即判定使用了代理/VPN
+  let publicIp = ''
+  try { const r = await fetch('https://api.ipify.org?format=json'); publicIp = (await r.json()).ip || '' } catch {}
+  if (!publicIp) publicIp = stunIp
+  if (!publicIp && !stunIp && !localIps.length) return
+  try { await request('/me/client-net', { method: 'POST', body: JSON.stringify({ public_ip: publicIp, stun_ip: stunIp, local_ips: [...new Set(localIps)].slice(0, 5) }), timeout: 8000 }) } catch {}
 }
 async function loadMe() { if (state.token) { try { state.user = await request('/me'); state.user.interests = validUserInterests.value; state.register.interests = state.user.interests || []; await loadNotifications(); reportClientNet() } catch { logout() } } }
 async function loadNotifications() { if (!state.user) return; try { const res = await request('/notifications'); state.notifications = res.notifications || []; state.unreadCount = res.unread_count || 0 } catch (e) { /* ignore */ } }
